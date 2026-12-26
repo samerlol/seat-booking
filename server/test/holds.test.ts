@@ -55,6 +55,12 @@ describe('POST /events/:eventId/holds', () => {
     expect(await findProblems(db, eventId)).toEqual([]);
   });
 
+  test('201: accepts 6 seats, the most allowed', async () => {
+    const reply = await hold('sara', ['A-1-1', 'A-1-2', 'A-1-3', 'A-1-4', 'A-1-5', 'A-1-6']);
+    expect(reply.status).toBe(201);
+    expect(reply.body.seatIds).toHaveLength(6);
+  });
+
   test('R4: the hold expires exactly 10 minutes after it is created, by the database clock', async () => {
     const { rows: before } = await db.query('SELECT clock_timestamp() AS now');
     const { body } = await hold('sara', ['B-4-7']);
