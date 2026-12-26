@@ -1,5 +1,5 @@
 /** Anything that can run SQL: a TypeORM transaction, or the plain connection the tests use. */
-interface Db {
+export interface Db {
   query(sql: string, values?: unknown[]): Promise<any[]>;
 }
 
