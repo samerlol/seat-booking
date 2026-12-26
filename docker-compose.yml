@@ -12,6 +12,12 @@ x-server-env: &server-env
   DATABASE_URL: postgres://seats_app:seats_app@postgres:5432/seats # can't change tables
   REDIS_URL: redis://redis:6379
 
+x-api-env: &api-env
+  <<: *server-env
+  # How many different names one network address can use within 10 minutes. Empty: no limit, because the tests and
+  # the load script send every name from one address. In production: 20.
+  MAX_USERS_PER_ADDRESS: ${MAX_USERS_PER_ADDRESS:-}
+
 services:
   # Postgres and Redis publish no ports, so they can't clash with others on this computer.
   postgres:
@@ -52,7 +58,7 @@ services:
     <<: *server
     command: ["node", "dist/main.api.js"]
     environment:
-      <<: *server-env
+      <<: *api-env
       INSTANCE: api-1
     depends_on: &server-needs
       migrate: { condition: service_completed_successfully }
@@ -66,7 +72,7 @@ services:
   api-2:
     <<: *api
     environment:
-      <<: *server-env
+      <<: *api-env
       INSTANCE: api-2
 
   worker-1: &worker

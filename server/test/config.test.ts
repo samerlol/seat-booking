@@ -30,6 +30,12 @@ describe('the settings of each program', () => {
     expect(readApiConfig({ ...ALL, PORT: undefined }).port).toBe(3000);
   });
 
+  test('the limit of names per address is off if it is not set or empty', () => {
+    expect(readApiConfig(ALL).maxUsersPerAddress).toBeUndefined();
+    expect(readApiConfig({ ...ALL, MAX_USERS_PER_ADDRESS: '' }).maxUsersPerAddress).toBeUndefined();
+    expect(readApiConfig({ ...ALL, MAX_USERS_PER_ADDRESS: '20' }).maxUsersPerAddress).toBe(20);
+  });
+
   test('a program does not ask for settings that it never uses', () => {
     expect(() => readMigrateConfig({ DATABASE_URL: ALL.DATABASE_URL })).not.toThrow();
     expect(() => readLoadConfig({ DATABASE_URL: ALL.DATABASE_URL, API_URL: ALL.API_URL })).not.toThrow();
@@ -56,6 +62,10 @@ describe('the settings of each program', () => {
     ['PORT', '70000'],
     ['PORT', '80a'],
     ['PORT', ''],
+    ['MAX_USERS_PER_ADDRESS', '0'],
+    ['MAX_USERS_PER_ADDRESS', '-1'],
+    ['MAX_USERS_PER_ADDRESS', '2.5'],
+    ['MAX_USERS_PER_ADDRESS', 'off'],
   ])('a wrong %s is refused by name: %s', (name, value) => {
     expect(() => readApiConfig({ ...ALL, [name]: value })).toThrow(`The setting ${name} must be`);
   });

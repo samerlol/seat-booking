@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, HttpCode, Inject, Ip, Param, Post } from '@nestjs/common';
 import { UserId } from '../../../common/http/current-user.decorator';
 import { EventId } from '../../../common/http/event-id.decorator';
 import { JoinWaitlistUseCase, type JoinedWaitlist } from '../application/join-waitlist.use-case';
@@ -12,8 +12,13 @@ export class WaitlistController {
   ) {}
 
   @Post('events/:eventId/waitlist')
-  join(@UserId() userId: string, @EventId() eventId: string, @Body() body: unknown): Promise<JoinedWaitlist> {
-    return this.joinWaitlist.execute(eventId, userId, body);
+  join(
+    @UserId() userId: string,
+    @Ip() address: string,
+    @EventId() eventId: string,
+    @Body() body: unknown,
+  ): Promise<JoinedWaitlist> {
+    return this.joinWaitlist.execute(eventId, userId, address, body);
   }
 
   @Delete('waitlist/:entryId')

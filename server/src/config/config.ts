@@ -15,7 +15,12 @@ export function readServiceConfig(env: Env = process.env) {
 }
 
 export function readApiConfig(env: Env = process.env) {
-  return { ...readServiceConfig(env), port: port(env, 'PORT', 3000) };
+  return {
+    ...readServiceConfig(env),
+    port: port(env, 'PORT', 3000),
+    // Different names from one network address within 10 minutes. Not set or empty: no limit.
+    maxUsersPerAddress: optionalCount(env, 'MAX_USERS_PER_ADDRESS'),
+  };
 }
 
 export function readMigrateConfig(env: Env = process.env) {
@@ -52,5 +57,13 @@ function port(env: Env, name: string, ifNotSet: number): number {
   if (!/^\d{1,5}$/.test(value) || Number(value) < 1 || Number(value) > 65_535) {
     throw new Error(`The setting ${name} must be a number from 1 to 65535`);
   }
+  return Number(value);
+}
+
+/** Empty means not set, because docker-compose.yml passes the setting on even if nobody has set it. */
+function optionalCount(env: Env, name: string): number | undefined {
+  const value = env[name];
+  if (!value) return undefined;
+  if (!/^[1-9]\d{0,5}$/.test(value)) throw new Error(`The setting ${name} must be a whole number from 1 to 999999, or empty`);
   return Number(value);
 }
