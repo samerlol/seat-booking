@@ -37,3 +37,9 @@ Real mistakes the AI made on this project, how each was found, and the fix.
 - **What was wrong:** The proxy kept nginx's default, which ignores a server for 10 seconds after one failed connection. After both APIs were recreated, every request could fail even though both were healthy again.
 - **How it was found:** While looking for the cause of mistake 5, by recreating both APIs and asking the proxy right away.
 - **Fix:** nginx now tries both servers every time (`max_fails=0`), gives up on a connection after 1 second, and looks up addresses every second. There is no automated test for this, only the manual check: 40 of 40 requests succeeded.
+
+## 7. A test passed even without the code it was meant to check
+
+- **What was wrong:** In phase 3, a user with an overdue hold must be able to make a new one, so the API expires the old hold first. The first test for this asked for the same seats again. Without that code, the request still waited behind the worker for the same seat, and the test passed anyway.
+- **How it was found:** The AI looked for protections that no test covered, then removed this one in a copy of the project. The old test still passed.
+- **Fix:** The test now asks for a mix of old and new seats, leaving out the seat that the worker is waiting for. Without the protection, it fails.
