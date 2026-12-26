@@ -48,6 +48,11 @@ export class IdempotencyService {
     if (key !== undefined) await this.keys.saveAnswer(tx, userId, key, answer);
     return answer;
   }
+
+  /** Doesn't see a request that is still running. */
+  hasSavedAnswer(tx: Tx, userId: string, key: string): Promise<boolean> {
+    return this.keys.exists(tx, userId, key);
+  }
 }
 
 /** A refusal, like 409, is an answer too. It is saved and committed, so the work must refuse before it writes. */

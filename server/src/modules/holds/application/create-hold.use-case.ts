@@ -41,10 +41,7 @@ export class CreateHoldUseCase {
 
   async execute(request: CreateHoldRequest, toAnswer: ToAnswer): Promise<Answer> {
     const { eventId, userId, key, body } = request;
-    const checkLimit = () => this.rateLimiter.checkHoldRequest(userId);
-    // Before anything else, so a refused request never needs a database connection. A request with a key may have
-    // a saved answer, and that comes before the limit (D13). So its limit is checked inside the transaction.
-    if (key === undefined) await checkLimit();
+    await this.checkLimitEarly(userId, key);
 
     // The user's last hold may be over without any worker having noticed yet.
     await this.expireHold.executeForUser(eventId, userId);
@@ -56,12 +53,22 @@ export class CreateHoldUseCase {
         key,
         request: ['hold', eventId, body],
         toAnswer,
-        checkLimit: key === undefined ? undefined : checkLimit,
+        checkLimit: key === undefined ? undefined : () => this.rateLimiter.countHoldRequest(userId, key),
         run: async () => (newHold = await this.holdSeats(tx, request)),
       }),
     );
     if (newHold) this.jobs.expireHoldLater(newHold.holdId);
     return answer;
+  }
+
+  /**
+   * Before anything else, so that a refused request never opens a transaction. With a key a saved answer comes
+   * before the limit (D13). So this only looks: the request is counted later, after its key was claimed.
+   */
+  private async checkLimitEarly(userId: string, key: string | undefined): Promise<void> {
+    if (key === undefined) return this.rateLimiter.countHoldRequest(userId);
+    const refusal = await this.rateLimiter.peekHoldRequest(userId, key);
+    if (refusal && !(await this.idempotency.hasSavedAnswer(this.db, userId, key))) throw refusal;
   }
 
   /**
