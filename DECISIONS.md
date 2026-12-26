@@ -152,7 +152,7 @@ The AI wrote the "Rejected" lists. For decisions 2 to 10 it wrote them after I h
 
 - **Question:** Which ORM or query builder?
 - **Decision:** TypeORM, with automatic table changes turned off.
-- **Reason:** _Not given yet._
+- **Reason:** No specific reason.
 - **Rejected:** Kysely, which the AI proposed.
 - **Source:** Mine.
 
