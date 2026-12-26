@@ -15,7 +15,7 @@ const en = {
   section: (section: string) => `Section ${section}`,
   row: 'Row',
   seats: 'Seats',
-  choose: 'Choose up to 6 free seats.',
+  choose: (maxSeats: number) => (maxSeats === 1 ? 'Choose one free seat.' : `Choose up to ${maxSeats} free seats.`),
   hold: 'Hold',
   yourHold: 'Your hold',
   offerTitle: 'Good news: there are seats for you from the waitlist!',
@@ -36,6 +36,22 @@ const en = {
 
 type Texts = typeof en; // a text that is missing in Arabic is a type error
 
+/** Arabic has different words for 1, 2, 3 to 10, and 11 to 99 seats. */
+function chooseInArabic(maxSeats: number): string {
+  switch (new Intl.PluralRules('ar').select(maxSeats)) {
+    case 'one':
+      return 'اختر مقعدًا واحدًا متاحًا.';
+    case 'two':
+      return 'اختر حتى مقعدين متاحين.';
+    case 'few':
+      return `اختر حتى ${maxSeats} مقاعد متاحة.`;
+    case 'many':
+      return `اختر حتى ${maxSeats} مقعدًا متاحًا.`;
+    default:
+      return `اختر حتى ${maxSeats} مقعد متاح.`;
+  }
+}
+
 const ar: Texts = {
   title: 'حجز المقاعد',
   otherLanguage: 'English',
@@ -51,7 +67,7 @@ const ar: Texts = {
   section: (section) => `القسم ${section}`,
   row: 'الصف',
   seats: 'المقاعد',
-  choose: 'اختر حتى 6 مقاعد متاحة.',
+  choose: chooseInArabic,
   hold: 'احجز مؤقتًا',
   yourHold: 'حجزك المؤقت',
   offerTitle: 'خبر سار: توجد مقاعد لك من قائمة الانتظار!',

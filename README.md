@@ -117,7 +117,7 @@ The most important ones. The rest, with reasons, are in [DECISIONS.md](DECISIONS
 - **Free seats:** joining a waitlist while seats are free is allowed. The page says that the user can hold them directly.
 - **After an offer expires,** the user can join again at the end of the line.
 - **Booked seats:** a user's own bookings show as booked in the seat map. `mine` means held by the user.
-- **`X-User-Id`:** browsers can't send Arabic letters in a header, so the page encodes the name and the API decodes it. The limit of 50 characters applies to the real name. `/health` works without the header.
+- **`X-User-Id`:** browsers can't send Arabic letters in a header, so the page encodes the name and the API decodes it. The limit of 50 characters applies to the real name. `/health` and `/rules` work without the header.
 - **`Idempotency-Key`:** 1 to 255 characters, otherwise 400.
 
 ## Known limits

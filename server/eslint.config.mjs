@@ -9,6 +9,7 @@ const MODULES = {
   'rate-limiting': [],
   account: [],
   health: [],
+  rules: [],
   holds: ['events', 'idempotency', 'rate-limiting'],
   waitlist: ['holds', 'events', 'rate-limiting'],
 };
