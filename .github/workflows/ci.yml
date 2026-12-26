@@ -10,9 +10,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Start everything
         run: docker compose up -d --build --wait
-      - name: Check types
-        run: docker compose run --rm --build --no-deps test npm run typecheck
-      - name: Run the tests
+      - name: Check types and run the tests
         run: npm test
       - name: Run the tests again, in a random order
         run: docker compose run --rm test npm test -- --randomize

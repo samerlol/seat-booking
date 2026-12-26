@@ -9,6 +9,8 @@ RUN npm run build
 # Has the test files and the dev tools. Used by "npm test".
 FROM build AS test
 COPY test ./test
+# Jest doesn't check types, so do it here. A type error then stops the tests from running.
+RUN npm run typecheck
 CMD ["npm", "test"]
 
 # What the API, the workers and the migrations run.

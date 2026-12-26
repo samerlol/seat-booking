@@ -1,7 +1,7 @@
-import type { EntityManager } from 'typeorm';
-
 /** Anything that can run SQL: a TypeORM transaction, or the plain connection the tests use. */
-type Db = Pick<EntityManager, 'query'>;
+interface Db {
+  query(sql: string, values?: unknown[]): Promise<any[]>;
+}
 
 export interface NewEvent {
   id: string;

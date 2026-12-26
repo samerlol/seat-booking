@@ -19,3 +19,9 @@ Real mistakes the AI made on this project, how each was found, and the fix.
 - **What was wrong:** The first draft of T2 only checked that the final state was consistent. A confirm that succeeded after `expires_at` leaves a consistent booking, so the test would have passed while R5 was broken.
 - **How it was found:** The AI's own review of the draft, by asking what T2 would do with its lock removed. This was reasoned through, not run.
 - **Fix:** T2 must also check that the confirm loses whenever the gate opened after `expires_at`.
+
+## 4. Code with a type error was committed
+
+- **What was wrong:** In phase 2, the type of `createEvent`'s database parameter didn't match what the tests passed in. All tests passed, because Jest removes types without checking them. The error stayed in four commits, and CI would have failed.
+- **How it was found:** The AI ran the separate type check at the end of the phase, after the tests had passed.
+- **Fix:** Corrected the type. The type check now runs while the test image is built, so `npm test` can't start with a type error.
