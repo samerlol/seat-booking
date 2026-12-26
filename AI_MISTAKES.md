@@ -109,3 +109,9 @@ Real mistakes the AI made on this project, how each was found, and the fix.
 - **What was wrong:** The test "a query that failed is not kept" made the seat map query fail by closing its database connection. After that, the connection pool can hand the dead connection to the next request, which then fails too. So the test sometimes blamed the shared seat map for something else.
 - **How it was found:** The test passed alone but failed in the full check. The AI repeated the same steps 150 times on the old code, without the shared map, and the next request often failed there too.
 - **Fix:** The test now only cancels the query and keeps the connection. The pool's behaviour is older than this change and stays as it is: a request can fail once after Postgres closes a connection.
+
+## 19. One stuck hold stopped both workers
+
+- **What was wrong:** SPEC.md said that if one item fails, the sweep goes on to the next one. The code did that for errors. But a locked row doesn't fail, it only waits, and the sweep handled one item at a time. So one stuck hold stopped the sweep in both workers. No test had a stuck item, so none of them noticed.
+- **How it was found:** While planning the refactoring, the AI tried it on a temporary copy of the app. Another hold was still active 5 seconds after its expiry.
+- **Fix:** The sweep now gives up on a lock after 3 seconds and works on five items at once. A new test locks one hold and expects another one to end within 3 seconds.

@@ -211,6 +211,26 @@ The AI wrote the "Rejected" lists. For decisions 2 to 10 it wrote them after I h
 - **Trade-off:** One more request when the page opens. An open page keeps the old numbers until it is loaded again.
 - **Source:** AI suggested, I accepted.
 
+## 20. Who deletes old idempotency keys?
+
+- **Question:** A key is ignored after 24 hours, but the table kept every key forever. Who cleans it up?
+- **Decision:** The sweep in the workers. Each time, it deletes up to 1,000 keys that are more than 24 hours old, and skips a key that a request is using.
+- **Reason:** The sweep already runs in both workers and survives a crash, so there is nothing new to start or watch. Small deletes don't slow down requests.
+- **Rejected:** A daily job or a separate cleanup service. Each needs its own schedule and its own alert.
+- **Trade-off:** One more index to update for each saved key, and one more small query per second. Creating the index blocks writes to this table for a moment.
+- **Source:** AI suggested, I accepted.
+
+## 21. One stuck hold must not stop the sweep (R10)
+
+- **Question:** The sweep handled one item at a time. A locked row doesn't fail, it waits, so one stuck hold stopped both workers. How do the other items go on?
+- **Decision:** A sweep works on up to 5 items at once, in random order, and gives up on a lock after 3 s. If it found 100 overdue holds, the next sweep starts without a pause.
+- **Reason:** A stuck item then uses one of five places for 3 s, and the others go on. The 5 sweep items and the 5 jobs match a worker's 10 database connections. The order is random, because two workers with the same order would wait for each other.
+- **Rejected:**
+  - Still one at a time, only with the 3 s limit: a few stuck holds would still delay everyone else.
+  - One queue job for each item: the sweep would then depend on Redis, and it exists for the case that Redis loses work.
+- **Trade-off:** A worker can now use all its connections. If more than five items are stuck, the others wait for a place.
+- **Source:** AI suggested, I accepted.
+
 ## Smaller choices
 
 The AI suggested these defaults and I accepted them.
@@ -225,6 +245,8 @@ The AI suggested these defaults and I accepted them.
 | Leaving the waitlist | 204 if waiting or already left, 404 if not yours, 409 `ENTRY_NOT_WAITING` if already offered |
 | Cancelling an expired hold | 409 `HOLD_NOT_ACTIVE`, the only code the task lists that fits |
 | `X-User-Id` from curl | Raw Arabic also works and is the same user. A stray `%` is kept as typed |
+| Event id with a NUL character | 404. Postgres can't store such a text, so no event can have that id. Before, it caused a 500. `@EventId()` checks it in one place, so a new route must use it instead of `@Param`. Added in the refactoring |
+| Waitlist with many people | A worker reads the first 20 who fit, not everyone. If all 20 have just left, it reads the first 20 again. So it needs no remembered position, and nobody can be skipped. Added in the refactoring |
 | `/health` | Always 200, showing `up` or `down` for each service |
 | Page updates | Polls every second. Simple, and works with two API instances |
 | How the page reaches the API | Through the page's own address (`/api/...`). nginx answers there and sends API calls straight to an API and the rest to Next.js. No CORS setup, and it works on any port. Before, every call went through the one Next.js process. The price: nginx is the entrance for the page too, so the tests and the load script need the same `WEB_PORT` |
