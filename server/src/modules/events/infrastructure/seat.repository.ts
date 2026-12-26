@@ -18,6 +18,7 @@ export class SeatRepository {
   /**
    * Every seat that a hold of this user has ever had, as the user sees it now. The holds that are over matter too:
    * their seats have changed because of this user. Reads the tables of the holds module, to find "mine".
+   * ARRAY makes Postgres read the user's holds once. With IN, it did so for each seat of an event it has no statistics for.
    */
   findSeatsOfUser(tx: Tx, eventId: string, userId: string): Promise<Pick<SeatOnMap, 'seatId' | 'status'>[]> {
     return tx.query(
@@ -28,9 +29,9 @@ export class SeatRepository {
        FROM seats s
        LEFT JOIN hold_seats hs ON hs.event_id = s.event_id AND hs.seat_id = s.id AND hs.live
        LEFT JOIN holds h ON h.id = hs.hold_id
-       WHERE s.event_id = $1 AND s.id IN (
+       WHERE s.event_id = $1 AND s.id = ANY (ARRAY(
          SELECT own.seat_id FROM holds JOIN hold_seats own ON own.hold_id = holds.id
-         WHERE holds.event_id = $1 AND holds.user_id = $2)`,
+         WHERE holds.event_id = $1 AND holds.user_id = $2))`,
       [eventId, userId],
     );
   }
