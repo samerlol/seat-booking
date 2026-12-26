@@ -131,7 +131,6 @@ The most important ones. The rest, with reasons, are in [DECISIONS.md](DECISIONS
 
 - **Payments, emails, real login and cloud deployment:** out of scope in the task.
 - **Automated browser tests:** the page's logic has tests, but the page itself was checked by hand in a real browser. I spent the time on the race conditions, because those rules matter most.
-- **Deleting old idempotency keys:** they are ignored after 24 hours but stay in the table.
 - **Metrics and alerts:** described in DESIGN.md, but not built.
 
 ## What I would do next
@@ -140,7 +139,6 @@ The most important ones. The rest, with reasons, are in [DECISIONS.md](DECISIONS
 2. Refuse a hold for a seat that is already taken before waiting for its lock.
 3. Add the alerts from DESIGN.md, first the one for double bookings.
 4. Add automated browser tests for hold, confirm, offers and Arabic.
-5. Delete old idempotency keys once a day.
 
 ## Where the AI was wrong
 

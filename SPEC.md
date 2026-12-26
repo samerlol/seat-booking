@@ -138,6 +138,8 @@ Choosing seats: the first run of neighbouring numbers in one row, otherwise the 
 
 Jobs carry only an id. Each worker also runs a **sweep**, one second after its last one ended. It finds overdue holds and sections with `needs_check`, and runs the same functions as the jobs. If one item fails, it logs the error and goes on to the next.
 
+The sweep also deletes idempotency keys that are more than 24 hours old, at most 1,000 each time. The limit is the same as for reusing a key (section 3), so a key never disappears while it still protects a request. It skips a key that a request is using right now.
+
 | The crash happens | What Postgres holds | Who finishes the work |
 |---|---|---|
 | During any transaction | Nothing changed, it rolls back | The sweep |
@@ -185,4 +187,3 @@ The consistency check: no seat belongs to two active or confirmed holds, seat st
 - **Slow Redis:** a call over 250 ms lets the request through without counting it (D9).
 - **Large groups** can wait a long time, because R7 lets smaller entries behind them go first.
 - **An offer can surprise someone:** a user who gets an offer can't hold other seats until they confirm or cancel it (R2). The page must show the offer when this happens.
-- **Old idempotency keys** are never deleted, only reused.
