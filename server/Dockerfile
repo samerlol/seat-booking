@@ -8,11 +8,12 @@ RUN npm run build
 
 # Has the test files and the dev tools. Used by "npm test".
 FROM build AS test
-COPY jest.config.js ./
+COPY jest.config.js eslint.config.mjs ./
 COPY tools ./tools
 COPY test ./test
-# Jest doesn't check types, so do it here. A type error then stops the tests from running.
+# Jest doesn't check types, so do it here. A type error or a lint error then stops the tests from running.
 RUN npm run typecheck
+RUN npm run lint
 CMD ["npm", "test"]
 
 # The load script. It is not part of the image below. Used by "npm run load".

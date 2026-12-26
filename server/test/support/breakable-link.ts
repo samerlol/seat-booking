@@ -8,7 +8,8 @@ import { setTimeout as pause } from 'node:timers/promises';
  */
 export async function openLink(host: string, port: number, delay = 0) {
   const sockets = new Set<Socket>();
-  const server = createServer(async (client) => {
+  const server = createServer((client) => void link(client));
+  async function link(client: Socket) {
     if (delay > 0) await pause(delay);
     const upstream = connect(port, host);
     for (const [from, to] of [
@@ -23,12 +24,12 @@ export async function openLink(host: string, port: number, delay = 0) {
         to.destroy();
       });
     }
-  });
+  }
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
 
   return {
     port: (server.address() as AddressInfo).port,
-    async freeze() {
+    freeze() {
       for (const socket of sockets) socket.unpipe();
     },
     async cut() {
