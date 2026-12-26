@@ -7,6 +7,9 @@ COPY . .
 
 # Used by "npm test".
 FROM source AS test
+# node --test doesn't check types, so do it here. A type error or a lint error then stops the tests from running.
+RUN npm run typecheck
+RUN npm run lint
 CMD ["npm", "test"]
 
 FROM source AS build

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { countdown, eventTime } from '../lib/time.ts';
+import { countdown, eventTime } from '../shared/time.ts';
 
 const START = '2027-06-20T17:00:00.000Z';
 

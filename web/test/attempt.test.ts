@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { Attempts } from '../lib/attempt.ts';
+import { Attempts } from '../features/booking/model/attempt.ts';
 
 let attempts: Attempts;
 beforeEach(() => {
