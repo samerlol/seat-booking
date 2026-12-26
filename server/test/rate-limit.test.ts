@@ -2,8 +2,10 @@ import { setTimeout as pause } from 'node:timers/promises';
 import Redis from 'ioredis';
 import type { Pool } from 'pg';
 import { takeTurn } from '../src/modules/rate-limiting/infrastructure/sliding-window';
+import { API_1, API_2 } from './support/api';
 import { findProblems } from './support/consistency';
 import { connect, newEvent, uniqueId } from './support/db';
+import { closeGate, waitUntilBlocked } from './support/gate';
 import { cancel, hold } from './support/holds';
 import { openOwnApi } from './support/own-api';
 
@@ -104,6 +106,21 @@ describe('POST /events/:eventId/holds, more than 10 times a minute', () => {
   test('requests that fail count too (decision 6)', async () => {
     for (let i = 0; i < 10; i++) expect((await hold(eventId, sara, [])).status).toBe(400);
     expect((await hold(eventId, sara, ['B-4-7'])).status).toBe(429);
+  });
+
+  test('the 429 comes at once, even when other requests use every database connection', async () => {
+    for (let i = 0; i < 10; i++) await hold(eventId, sara, [], API_2);
+    const gate = await closeGate(db, `SELECT 1 FROM seats WHERE event_id = $1 AND id = 'B-4-7' FOR UPDATE`, [eventId]);
+    try {
+      const waiting = Array.from({ length: 10 }, () => hold(eventId, uniqueId('user'), ['B-4-7'], API_1));
+      await waitUntilBlocked(db, { 'api-1': 10 });
+      const reply = await Promise.race([hold(eventId, sara, ['C-1-1'], API_1), pause(1_000, 'no answer within a second')]);
+      expect(reply).toMatchObject({ status: 429 });
+      await gate.open();
+      await Promise.all(waiting);
+    } finally {
+      await gate.open();
+    }
   });
 
   test.each(['cut', 'freeze'] as const)('holds still work without Redis, but without a limit (%s, decision 9)', async (failure) => {

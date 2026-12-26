@@ -3,7 +3,9 @@ import type Redis from 'ioredis';
 import { DomainError } from '../../../common/domain-error';
 import { MAX_HOLD_REQUESTS, RATE_LIMIT_SECONDS } from '../../../config/rules';
 import { REDIS } from '../../../infrastructure/redis/redis.module';
-import { takeTurn } from '../infrastructure/sliding-window';
+import { peekTurn, takeTurn } from '../infrastructure/sliding-window';
+
+const WINDOW_MS = RATE_LIMIT_SECONDS * 1000;
 
 @Injectable()
 export class RateLimiter {
@@ -11,24 +13,31 @@ export class RateLimiter {
 
   constructor(@Inject(REDIS) private readonly redis: Redis) {}
 
-  /** Refuses the request if the user has already sent 10 in the last minute (R8). */
-  async checkHoldRequest(userId: string): Promise<void> {
+  /** Counts the request, or refuses it if the user has already sent 10 in the last minute (R8). */
+  async countHoldRequest(userId: string, key?: string): Promise<void> {
     let waitMs: number;
     try {
-      waitMs = await takeTurn(this.redis, userId, MAX_HOLD_REQUESTS, RATE_LIMIT_SECONDS * 1000);
+      waitMs = await takeTurn(this.redis, userId, MAX_HOLD_REQUESTS, WINDOW_MS, key);
     } catch (error) {
       // Postgres still prevents double booking. Stopping all sales would be worse than losing the limit for a while.
       this.log.error(`Redis did not answer, so a hold request went on without the limit: ${error instanceof Error ? error.message : error}`);
       return;
     }
-    if (waitMs > 0) throw rateLimited(Math.ceil(waitMs / 1000));
+    if (waitMs > 0) throw rateLimited(waitMs);
+  }
+
+  /**
+   * For a request with a key, before its transaction. Counts nothing and returns the refusal, or null if the
+   * request may go on. If Redis doesn't answer it may go on too, because countHoldRequest still comes.
+   */
+  async peekHoldRequest(userId: string, key: string): Promise<DomainError | null> {
+    const waitMs = await peekTurn(this.redis, userId, MAX_HOLD_REQUESTS, WINDOW_MS, key).catch(() => 0);
+    return waitMs > 0 ? rateLimited(waitMs) : null;
   }
 }
 
-const rateLimited = (seconds: number) =>
-  new DomainError(
-    'RATE_LIMITED',
-    `Too many hold requests. Try again in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}`,
-    {},
-    seconds,
-  );
+function rateLimited(waitMs: number): DomainError {
+  const seconds = Math.ceil(waitMs / 1000);
+  const message = `Too many hold requests. Try again in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}`;
+  return new DomainError('RATE_LIMITED', message, {}, seconds);
+}

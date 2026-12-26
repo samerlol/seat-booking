@@ -33,6 +33,11 @@ export class IdempotencyRepository {
     return { fingerprint: saved.fingerprint, status: saved.status_code, body: saved.body };
   }
 
+  async exists(tx: Tx, userId: string, key: string): Promise<boolean> {
+    const saved = await tx.query(`SELECT 1 FROM idempotency_keys WHERE user_id = $1 AND key = $2`, [userId, key]);
+    return saved.length > 0;
+  }
+
   async saveAnswer(tx: Tx, userId: string, key: string, answer: { status: number; body: string }): Promise<void> {
     await tx.query(`UPDATE idempotency_keys SET status_code = $3, body = $4 WHERE user_id = $1 AND key = $2`, [
       userId,

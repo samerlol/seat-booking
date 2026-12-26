@@ -1,3 +1,4 @@
+import { setTimeout as pause } from 'node:timers/promises';
 import { Queue } from 'bullmq';
 import Redis from 'ioredis';
 import type { Pool } from 'pg';
@@ -32,6 +33,15 @@ const countHolds = async () =>
   (await db.query(`SELECT count(*)::int AS holds FROM holds WHERE event_id = $1`, [eventId])).rows[0].holds;
 const makeKeyOlder = (time: string) =>
   db.query(`UPDATE idempotency_keys SET created_at = created_at - $2::interval WHERE user_id = $1`, [sara, time]);
+
+async function forgetRequests() {
+  const redis = new Redis(process.env.REDIS_URL!);
+  try {
+    await redis.del(await redis.keys(`*${sara}*`));
+  } finally {
+    await redis.quit();
+  }
+}
 
 function expectSame(again: Reply, first: Reply) {
   expect({ status: again.status, text: again.text }).toEqual({ status: first.status, text: first.text });
@@ -85,11 +95,49 @@ describe('a hold with an Idempotency-Key, sent again later', () => {
     expectSame(await holdWithKey(['B-4-7']), first);
   });
 
+  test('also when its own request is no longer one of the last 10', async () => {
+    const first = await holdWithKey(['B-4-7']);
+    await forgetRequests(); // as if a minute had passed
+    for (let i = 0; i < 10; i++) await hold(eventId, sara, []);
+    expect((await hold(eventId, sara, ['B-4-8'], PROXY, uniqueId('new'))).status).toBe(429);
+    expectSame(await holdWithKey(['B-4-7']), first);
+  });
+
   test("another user's key with the same text has nothing to do with it", async () => {
     await holdWithKey(['B-4-7']);
     const omar = await hold(eventId, uniqueId('omar'), ['B-4-8'], PROXY, key);
     expect(omar.status).toBe(201);
     expect(omar.body.seatIds).toEqual(['B-4-8']);
+  });
+});
+
+describe('a user over the limit', () => {
+  test('gets the 429 without waiting for the key, even when nobody can write one', async () => {
+    for (let i = 0; i < 10; i++) await hold(eventId, sara, []);
+    const gate = await closeGate(db, `LOCK TABLE idempotency_keys IN SHARE MODE`, []); // reading still works
+    try {
+      const reply = await Promise.race([holdWithKey(['B-4-7']), pause(1_000, 'no answer within a second')]);
+      expect(reply).toMatchObject({ status: 429 });
+    } finally {
+      await gate.open();
+    }
+  });
+
+  test('still gets the 201 for a repeat of the 10th request, while that one is waiting for its seat', async () => {
+    for (let i = 0; i < 9; i++) await hold(eventId, sara, []);
+    const gate = await lockSeat('B-4-7');
+    try {
+      const tenth = holdWithKey(['B-4-7'], API_1);
+      await waitUntilBlocked(db, { 'api-1': 1 });
+      expect((await hold(eventId, sara, ['B-4-7'], API_2)).status).toBe(429); // no requests left
+      const repeat = holdWithKey(['B-4-7'], API_2);
+      await waitUntilBlocked(db, { 'api-1': 1, 'api-2': 1 });
+      await gate.open();
+      expect((await tenth).status).toBe(201);
+      expectSame(await repeat, await tenth);
+    } finally {
+      await gate.open();
+    }
   });
 });
 
@@ -159,12 +207,7 @@ describe('answers that are never saved', () => {
   test('429: the same key works as soon as the user may send requests again', async () => {
     for (let i = 0; i < 10; i++) await hold(eventId, sara, []);
     expect((await holdWithKey(['B-4-7'])).status).toBe(429);
-    const redis = new Redis(process.env.REDIS_URL!);
-    try {
-      await redis.del(await redis.keys(`*${sara}*`)); // as if a minute had passed
-    } finally {
-      await redis.quit();
-    }
+    await forgetRequests(); // as if a minute had passed
     expect((await holdWithKey(['B-4-7'])).status).toBe(201);
   });
 
