@@ -190,6 +190,47 @@ The AI wrote the "Rejected" lists. For decisions 2 to 10 it wrote them after I h
 - **Trade-off:** Two 429 answers that the task doesn't mention.
 - **Source:** AI suggested, I accepted.
 
+## 18. The seat map is shared for half a second
+
+- **Question:** Every open page asks for the seat map every second, and each request read all seats of the event. How do we read them less often?
+- **Decision:** Each API keeps a copy of an event's seats for 0.5 seconds, and requests that arrive together wait for one query. The user's own seats are read after that and laid over the copy.
+- **Reason:** It needs no extra part and keeps the API as the task describes it, including `mine`.
+- **Rejected:**
+  - A copy in Redis: one more network call for each map, and it fails together with Redis.
+  - Remove `mine`, so that the map is the same for everyone: this changes the API.
+  - Clear the copy when a seat changes, for example when it becomes free: the change can happen in the other API or in a worker, so this needs messages between them. Waiting half a second is simpler and can't be forgotten anywhere.
+- **Trade-off:** A seat can look free, or taken, for up to 0.5 seconds after someone else changed it. Holding a seat never uses the copy, so the answer is still right.
+- **Source:** AI suggested, I accepted.
+
+## 19. The page gets the rule numbers from the API
+
+- **Question:** The page had its own copies of "6 seats" and "10 minutes". Where should it get them from?
+- **Decision:** From a new endpoint, `GET /rules`, which returns the seat limit and the hold time from `config/rules.ts`. It needs no `X-User-Id`, because the answer is the same for everyone.
+- **Reason:** Changing a rule is then one edit in one file. With copies, a forgotten one shows a wrong number.
+- **Rejected:** More fields in `GET /events/:id`. The numbers belong to the service and not to one event, and the answer of that endpoint must stay the same.
+- **Trade-off:** One more request when the page opens. An open page keeps the old numbers until it is loaded again.
+- **Source:** AI suggested, I accepted.
+
+## 20. Who deletes old idempotency keys?
+
+- **Question:** A key is ignored after 24 hours, but the table kept every key forever. Who cleans it up?
+- **Decision:** The sweep in the workers. Each time, it deletes up to 1,000 keys that are more than 24 hours old, and skips a key that a request is using.
+- **Reason:** The sweep already runs in both workers and survives a crash, so there is nothing new to start or watch. Small deletes don't slow down requests.
+- **Rejected:** A daily job or a separate cleanup service. Each needs its own schedule and its own alert.
+- **Trade-off:** One more index to update for each saved key, and one more small query per second. Creating the index blocks writes to this table for a moment.
+- **Source:** AI suggested, I accepted.
+
+## 21. One stuck hold must not stop the sweep (R10)
+
+- **Question:** The sweep handled one item at a time. A locked row doesn't fail, it waits, so one stuck hold stopped both workers. How do the other items go on?
+- **Decision:** A sweep works on up to 5 items at once, in random order, and gives up on a lock after 3 s. If it found 100 overdue holds, the next sweep starts without a pause.
+- **Reason:** A stuck item then uses one of five places for 3 s, and the others go on. The 5 sweep items and the 5 jobs match a worker's 10 database connections. The order is random, because two workers with the same order would wait for each other.
+- **Rejected:**
+  - Still one at a time, only with the 3 s limit: a few stuck holds would still delay everyone else.
+  - One queue job for each item: the sweep would then depend on Redis, and it exists for the case that Redis loses work.
+- **Trade-off:** A worker can now use all its connections. If more than five items are stuck, the others wait for a place.
+- **Source:** AI suggested, I accepted.
+
 ## Smaller choices
 
 The AI suggested these defaults and I accepted them.
@@ -204,6 +245,8 @@ The AI suggested these defaults and I accepted them.
 | Leaving the waitlist | 204 if waiting or already left, 404 if not yours, 409 `ENTRY_NOT_WAITING` if already offered |
 | Cancelling an expired hold | 409 `HOLD_NOT_ACTIVE`, the only code the task lists that fits |
 | `X-User-Id` from curl | Raw Arabic also works and is the same user. A stray `%` is kept as typed |
+| Event id with a NUL character | 404. Postgres can't store such a text, so no event can have that id. Before, it caused a 500. `@EventId()` checks it in one place, so a new route must use it instead of `@Param`. Added in the refactoring |
+| Waitlist with many people | A worker reads the first 20 who fit, not everyone. If all 20 have just left, it reads the first 20 again. So it needs no remembered position, and nobody can be skipped. Added in the refactoring |
 | `/health` | Always 200, showing `up` or `down` for each service |
 | Page updates | Polls every second. Simple, and works with two API instances |
 | How the page reaches the API | Through the page's own address (`/api/...`). nginx answers there and sends API calls straight to an API and the rest to Next.js. No CORS setup, and it works on any port. Before, every call went through the one Next.js process. The price: nginx is the entrance for the page too, so the tests and the load script need the same `WEB_PORT` |

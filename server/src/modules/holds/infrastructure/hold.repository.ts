@@ -4,6 +4,9 @@ import { HOLD_MINUTES } from '../../../config/rules';
 import type { Tx } from '../../../infrastructure/database/database';
 import type { HoldStatus, LockedHold } from '../domain/hold';
 
+/** The most overdue holds that the sweep reads at a time. */
+export const OVERDUE_HOLDS_AT_ONCE = 100;
+
 @Injectable()
 export class HoldRepository {
   async hasActiveHold(tx: Tx, eventId: string, userId: string): Promise<boolean> {
@@ -57,7 +60,8 @@ export class HoldRepository {
   /** The oldest overdue holds of all users, for the sweep. */
   async findOverdueHoldIds(tx: Tx): Promise<string[]> {
     const overdue: { id: string }[] = await tx.query(
-      `SELECT id FROM holds WHERE status = 'active' AND expires_at <= clock_timestamp() ORDER BY expires_at LIMIT 100`,
+      `SELECT id FROM holds WHERE status = 'active' AND expires_at <= clock_timestamp() ORDER BY expires_at LIMIT $1`,
+      [OVERDUE_HOLDS_AT_ONCE],
     );
     return overdue.map((hold) => hold.id);
   }

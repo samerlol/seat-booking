@@ -23,7 +23,7 @@ export function BookingPage({ user, language }: { user: string; language: Langua
       <p>{t.loading}</p>
     );
   }
-  const { event, seats, me, clockOffset } = booking;
+  const { event, rules, seats, me, clockOffset } = booking;
   const { busy } = actions;
   const hold = me.activeHold;
   // A chosen seat that someone else took leaves the choice by itself.
@@ -45,7 +45,7 @@ export function BookingPage({ user, language }: { user: string; language: Langua
       <p>{eventTime(event.startsAt, event.timezone, viewerZone, language)}</p>
 
       <div className="now">
-        {problem && <ProblemMessage language={language} {...problem} />}
+        {problem && <ProblemMessage language={language} {...problem} holdMinutes={rules.holdMinutes} />}
         {hold ? (
           <HoldPanel
             language={language}
@@ -56,7 +56,13 @@ export function BookingPage({ user, language }: { user: string; language: Langua
             onCancel={() => actions.cancel(hold.holdId)}
           />
         ) : (
-          <SelectionPanel language={language} selected={selected} busy={busy} onHold={holdSelected} />
+          <SelectionPanel
+            language={language}
+            selected={selected}
+            maxSeats={rules.maxSeatsPerHold}
+            busy={busy}
+            onHold={holdSelected}
+          />
         )}
       </div>
 
@@ -79,6 +85,7 @@ export function BookingPage({ user, language }: { user: string; language: Langua
                 language={language}
                 seats={inSection}
                 selected={selected}
+                maxSeats={rules.maxSeatsPerHold}
                 canSelect={!hold && !busy}
                 onToggle={(seatId) =>
                   setChoice(selected.includes(seatId) ? selected.filter((id) => id !== seatId) : [...selected, seatId])
@@ -89,6 +96,7 @@ export function BookingPage({ user, language }: { user: string; language: Langua
                 language={language}
                 entry={me.waitlist.find((entry) => entry.section === section)}
                 freeSeats={inSection.filter((seat) => seat.status === 'free').length}
+                maxSeats={rules.maxSeatsPerHold}
                 busy={busy}
                 onJoin={(count) => actions.join(section, count)}
                 onLeave={actions.leave}

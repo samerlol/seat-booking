@@ -60,7 +60,7 @@ stateDiagram-v2
 
 - The locks give the right answer (a clean 409). The constraints are the safety net: if the code has a bug, Postgres refuses the write.
 - `needs_check` means "seats were released here and the waitlist has not been fully served yet".
-- The numbers (10 minutes, 6 seats, 10 requests, 60 seconds, 24 hours) live in one file, `server/src/config/rules.ts`, not in constraints. Changing a rule then needs no migration.
+- The numbers (10 minutes, 6 seats, 10 requests, 60 seconds, 24 hours) live in one file, `server/src/config/rules.ts`, not in constraints. Changing a rule then needs no migration. The page has no copy of the seat limit and the hold time: it gets both from `GET /rules`.
 - TypeORM runs with `synchronize: false`. Migrations are written by hand in SQL and run by a separate `migrate` container. The transactions below also use SQL, so that the lock order is visible.
 - **Two database users.** Migrations run as `seats`, the owner of the tables. The API and the workers connect as `seats_app`, which can read and write rows but can't create, change or drop a table, and can't touch the `migrations` table.
 - A migration creates `seats_app` without a password. The `migrate` container then sets the one from `APP_DATABASE_PASSWORD`. The passwords in `docker-compose.yml` are only for this local setup, where Postgres publishes no port. In production, both come from a secret store.
@@ -136,7 +136,7 @@ Each round is one transaction and makes **at most one offer**. Two workers that 
 0. Expire any overdue holds of users waiting in this section, each in its own transaction. Otherwise a person could be skipped because of a hold that is already over.
 1. Lock the section. If `needs_check` is false, stop. The lock also makes a release wait until this round is over, so step 5 can't clear a `needs_check` that a release has just set.
 2. Lock the section's `free` and `releasing` seats.
-3. Go through the waiting entries by `seq`, skipping those that need too many seats or whose user has an active hold (D2). Lock the entry and insert the hold with `ON CONFLICT DO NOTHING`. If the user just got another hold, try the next entry.
+3. Go through the waiting entries by `seq`, 20 at a time, skipping those that need too many seats or whose user has an active hold (D2). Lock the entry and insert the hold with `ON CONFLICT DO NOTHING`. If the user just got another hold, try the next entry. If a whole group is gone, read the first 20 again: the people who left or got a hold are no longer among them.
 4. **Offer made:** set the entry to `offered`, add `hold_seats`, set the seats to `held`. Commit, queue the expiry job, start the next round.
 5. **Nobody fits:** set `releasing` seats to `free` and `needs_check = false`. Commit and stop.
 
@@ -145,12 +145,21 @@ Choosing seats: the first run of neighbouring numbers in one row, otherwise the 
 ### Reading
 
 - **Seat map:** a held seat is `mine` only if the hold is the user's and not overdue. The user's own bookings show as `booked`.
+- **The map is shared:** an API reads the seats of an event at most about twice a second and gives this copy to everyone who asks. Requests that arrive together wait for the same query. After that it reads the seats of this user's own holds, old ones too, and lays them over the copy. So a user's own hold, confirm, cancel or expiry shows at once, and only other people's changes can be 0.5 seconds late. Holding a seat never looks at the copy.
 - **`/me`:** `activeHold` ignores an overdue hold. `waitlist` lists waiting entries with their position, and offered entries with an extra `offer` field (`active` or `expired`, and `expiresAt`). An expired offer stays in the list until the user joins that section again, so the page can say it expired. It also returns `serverTime` for the countdown.
+- **`GET /rules`:** the seat limit and the hold time, `{"maxSeatsPerHold":6,"holdMinutes":10}`. It needs no `X-User-Id`, like `/health`, because the answer is the same for everyone.
 - **Extra error codes:** `EVENT_NOT_FOUND`, `ENTRY_NOT_FOUND`, `ENTRY_NOT_WAITING` and `SERVER_BUSY`.
+- **Event ids:** an id with a NUL character gets a 404 `EVENT_NOT_FOUND` before anything else happens, because Postgres can't store such a text. Through nginx it is a 400 from nginx itself.
 
 ## 4. How background work survives a crash
 
-Jobs carry only an id. Each worker also runs a **sweep**, one second after its last one ended. It finds overdue holds and sections with `needs_check`, and runs the same functions as the jobs. If one item fails, it logs the error and goes on to the next. A lock that it doesn't get within 3 s counts as a failure too, so a stuck row can't stop a worker. The next sweep tries again.
+Jobs carry only an id. Each worker also runs a **sweep**, one second after its last one ended. It finds up to 100 overdue holds and all sections with `needs_check`, and runs the same functions as the jobs. If it found 100 holds, there are probably more, so the next sweep starts at once.
+
+- **Five at a time:** a sweep works on up to 5 items at once. With the 5 jobs that a worker can run, that is one database connection for each of its 10, because an item needs only one at a time.
+- **In random order,** so that two workers rarely wait for the same item. If they do, the second one stops at the status check.
+- **A failed item** is logged, and the others go on. The next sweep tries it again. A lock that it doesn't get within 3 s counts as a failure too. So a stuck item uses one of the five places for 3 s, and the other items go on in the other places. Only if more than five items are stuck do the others have to wait for a place.
+
+The sweep also deletes idempotency keys that are more than 24 hours old, at most 1,000 each time. The limit is the same as for reusing a key (section 3), so a key never disappears while it still protects a request. It skips a key that a request is using right now.
 
 | The crash happens | What Postgres holds | Who finishes the work |
 |---|---|---|
@@ -186,6 +195,7 @@ The consistency check: no seat belongs to two active or confirmed holds, seat st
 - **Countdown:** each `/me` answer gives the server's time. The page counts from that and not from the computer's clock.
 - **Idempotency keys:** each press of Hold or Confirm gets a new key. If no answer came, or a 5xx or 429, pressing again for the same request sends the same key.
 - **Selection:** a selected seat that someone else takes leaves the selection by itself.
+- **Rules:** the page asks for `/rules` once, together with the event, and shows the seats only when it has both. If that fails, it shows the error and asks again a second later. It has no numbers of its own to fall back on. A page that is already open keeps its numbers until it is loaded again.
 - **Languages:** all texts are in one file, and TypeScript refuses a text that is missing in one language. Arabic sets `dir="rtl"` on the whole page. Seat ids are isolated as left to right.
 - **Expired holds:** a hold that runs out just disappears from `/me`. So the page remembers the last hold it saw and tells the user when it ran out.
 - **No answer:** after 10 seconds a request counts as failed, so one lost answer can't stop the updates.
@@ -197,8 +207,9 @@ The consistency check: no seat belongs to two active or confirmed holds, seat st
 - **T3 crash:** the test kills the worker's database connection, not its process. Postgres sees the same thing in both cases.
 - **A very popular seat** can use up an API's database connections while requests wait for it. If that takes longer than 3 to 5 seconds, they get a 503 and the connections are free again. This belongs in DESIGN.md as one of the first things to break.
 - **Slow Redis:** a call over 250 ms counts as failed, and the request is counted in the memory of its API instead (D9).
+- **No login:** the API believes the `X-User-Id` header, as the task asks. Anyone can act as another user, and the limits per user only stop someone who keeps one name. All controllers get the user from `current-user.decorator.ts`, so that is the one place for a login.
 - **Large groups** can wait a long time, because R7 lets smaller entries behind them go first.
 - **Names per address:** an office or a mobile network can share one address, so real users can be refused. The limit slows one person down, but it doesn't replace a login: confirmed seats and offers from the waitlist are not counted. All containers of this project are in a private network, so the API believes each of them. Its port must stay unpublished.
 - **IPv6 and other proxies:** nginx only listens on IPv4. Before it listens on IPv6, addresses must be cut to their first 64 bits, because one home has that many addresses. If another proxy stands in front of nginx, or Docker passes the connection on itself (as it does for requests from this computer), all users have the same address.
 - **An offer can surprise someone:** a user who gets an offer can't hold other seats until they confirm or cancel it (R2). The page must show the offer when this happens.
-- **Old idempotency keys** are never deleted, only reused.
+- **A seat can look free** for up to 0.5 seconds after someone else took it, because the map is shared. The hold request still gives the right answer.

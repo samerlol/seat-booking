@@ -3,7 +3,10 @@ import type { Request } from 'express';
 import { invalidRequest } from '../domain-error';
 import { MAX_USER_ID_LENGTH } from '../../config/rules';
 
-/** The user's name from the X-User-Id header. */
+/**
+ * The user's name from the X-User-Id header. The task has no login, so anyone can send any name.
+ * This is the only place that decides who the user is. A real login would go here.
+ */
 export const UserId = createParamDecorator((_: unknown, context: ExecutionContext): string => {
   const userId = decode(context.switchToHttp().getRequest<Request>().header('x-user-id') ?? '').trim();
   // [...text] counts letters. text.length would count some of them twice.

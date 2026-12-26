@@ -119,11 +119,12 @@ The most important ones. The rest, with reasons, are in [DECISIONS.md](DECISIONS
 - **Free seats:** joining a waitlist while seats are free is allowed. The page says that the user can hold them directly.
 - **After an offer expires,** the user can join again at the end of the line.
 - **Booked seats:** a user's own bookings show as booked in the seat map. `mine` means held by the user.
-- **`X-User-Id`:** browsers can't send Arabic letters in a header, so the page encodes the name and the API decodes it. The limit of 50 characters applies to the real name. `/health` works without the header.
+- **`X-User-Id`:** browsers can't send Arabic letters in a header, so the page encodes the name and the API decodes it. The limit of 50 characters applies to the real name. `/health` and `/rules` work without the header.
 - **`Idempotency-Key`:** 1 to 255 characters, otherwise 400.
 
 ## Known limits
 
+- **No login:** the task uses `X-User-Id` as it is, so anyone can write any name in it and act as that user. The API reads the header in one place only, `server/src/common/http/current-user.decorator.ts`. That is where a login would go.
 - **Redis down:** holds still work, but each API then counts alone and allows 20 requests per minute, so a user can send up to 40. The API logs an error each time. Postgres still prevents double booking.
 - **Slow Redis:** each request to hold, join or confirm waits up to 250 ms, or twice that with an `Idempotency-Key`, and is then counted by its API alone. With `MAX_USERS_PER_ADDRESS`, holding and joining can wait 250 ms more.
 - **`MAX_USERS_PER_ADDRESS`** also refuses real users if more than 20 of them share one address, as in an office or a mobile network. It doesn't replace a login.
@@ -134,20 +135,18 @@ The most important ones. The rest, with reasons, are in [DECISIONS.md](DECISIONS
 
 - **Payments, emails, real login and cloud deployment:** out of scope in the task.
 - **Automated browser tests:** the page's logic has tests, but the page itself was checked by hand in a real browser. I spent the time on the race conditions, because those rules matter most.
-- **Deleting old idempotency keys:** they are ignored after 24 hours but stay in the table.
 - **Metrics and alerts:** described in DESIGN.md, but not built.
 
 ## What I would do next
 
-1. Make the seat map the same for everyone, cache it, and send only the changes.
+1. Send only the changes of the seat map, instead of the whole map every second.
 2. Refuse a hold for a seat that is already taken before waiting for its lock.
 3. Add the alerts from DESIGN.md, first the one for double bookings.
 4. Add automated browser tests for hold, confirm, offers and Arabic.
-5. Delete old idempotency keys once a day.
 
 ## Where the AI was wrong
 
-I used Claude Code for this project. [AI_MISTAKES.md](AI_MISTAKES.md) has all 17 mistakes. The most useful ones:
+I used Claude Code for this project. [AI_MISTAKES.md](AI_MISTAKES.md) has all 19 mistakes. The most useful ones:
 
 - **It checked before locking.** The first draft of the spec looked for the user's active hold and only then locked the seats. Two requests from one user could then give the wrong error. Found by reviewing the draft, then confirmed with two database sessions.
 - **A test that could not fail.** The first test for overdue holds passed even without the code it was meant to check. Found by removing that code in a copy of the project and running the test again.

@@ -3,6 +3,7 @@ import { CreateSchema1798243200000 } from './migrations/1798243200000-create-sch
 import { IndexHoldsByUser1798329600000 } from './migrations/1798329600000-index-holds-by-user';
 import { IndexWaitlistByUser1798416000000 } from './migrations/1798416000000-index-waitlist-by-user';
 import { CreateAppUser1798502400000 } from './migrations/1798502400000-create-app-user';
+import { IndexIdempotencyKeysByAge1798588800000 } from './migrations/1798588800000-index-idempotency-keys-by-age';
 
 /**
  * How long the API and the workers wait for the database, in milliseconds. Without this, a few requests for one
@@ -30,6 +31,7 @@ export function databaseOptions(
       IndexHoldsByUser1798329600000,
       IndexWaitlistByUser1798416000000,
       CreateAppUser1798502400000,
+      IndexIdempotencyKeysByAge1798588800000,
     ],
     poolSize: 10,
     extra: {

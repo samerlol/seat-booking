@@ -13,11 +13,11 @@ const leftToRight = (text: string) => `\u2066${text}\u2069`;
 const seatList = (problem: Problem) => (problem.unavailable ?? []).map(leftToRight).join(' ');
 
 /** "57 seconds", with the right word for the number in both languages. */
-function wait(language: Language, seconds = 60): string {
-  return new Intl.NumberFormat(LOCALES[language], { style: 'unit', unit: 'second', unitDisplay: 'long' }).format(seconds);
+function wait(language: Language, time = 60, unit: 'second' | 'minute' = 'second'): string {
+  return new Intl.NumberFormat(LOCALES[language], { style: 'unit', unit, unitDisplay: 'long' }).format(time);
 }
 
-const problems: Record<Language, Record<string, string | ((problem: Problem) => string)>> = {
+const problems: Record<Language, Record<string, string | ((problem: Problem, holdMinutes?: number) => string)>> = {
   en: {
     INVALID_REQUEST: 'This request is not valid. Check your name and your choice, then try again.',
     SEAT_UNAVAILABLE: (problem) => `Someone was faster. Not free any more: ${seatList(problem)}. Nothing was held, so choose again.`,
@@ -25,7 +25,8 @@ const problems: Record<Language, Record<string, string | ((problem: Problem) => 
     IDEMPOTENCY_KEY_REUSED: 'This does not match the request sent before. Please try again.',
     RATE_LIMITED: (problem) => `Too many tries. You can try again in ${wait('en', problem.waitSeconds)}.`,
     HOLD_NOT_FOUND: 'This hold does not exist, or it belongs to someone else.',
-    HOLD_EXPIRED: 'The 10 minutes are over. Your hold expired and the seats were released.',
+    HOLD_EXPIRED: (_, holdMinutes) =>
+      `The time is over. Your hold expired and the seats were released.${holdMinutes ? ` A hold lasts ${wait('en', holdMinutes, 'minute')}.` : ''}`,
     HOLD_NOT_ACTIVE: 'This hold was already confirmed or cancelled, or its time is over.',
     ALREADY_ON_WAITLIST: 'You are already on the waitlist for this section.',
     EVENT_NOT_FOUND: 'This event does not exist.',
@@ -42,7 +43,8 @@ const problems: Record<Language, Record<string, string | ((problem: Problem) => 
     IDEMPOTENCY_KEY_REUSED: 'هذا الطلب لا يطابق الطلب السابق. حاول مرة أخرى.',
     RATE_LIMITED: (problem) => `محاولات كثيرة. يمكنك المحاولة مرة أخرى بعد ${wait('ar', problem.waitSeconds)}.`,
     HOLD_NOT_FOUND: 'هذا الحجز المؤقت غير موجود، أو يخص شخصًا آخر.',
-    HOLD_EXPIRED: 'انتهت الدقائق العشر. انتهى حجزك المؤقت وأصبحت المقاعد متاحة لغيرك.',
+    HOLD_EXPIRED: (_, holdMinutes) =>
+      `انتهى الوقت. انتهى حجزك المؤقت وأصبحت المقاعد متاحة لغيرك.${holdMinutes ? ` مدة الحجز المؤقت ${wait('ar', holdMinutes, 'minute')}.` : ''}`,
     HOLD_NOT_ACTIVE: 'هذا الحجز المؤقت مؤكد أو ملغى بالفعل، أو انتهت مدته.',
     ALREADY_ON_WAITLIST: 'أنت بالفعل في قائمة الانتظار لهذا القسم.',
     EVENT_NOT_FOUND: 'هذه الفعالية غير موجودة.',
@@ -54,8 +56,8 @@ const problems: Record<Language, Record<string, string | ((problem: Problem) => 
   },
 };
 
-/** A clear message for an error code. An unknown code gets the general message. */
-export function explain(language: Language, problem: Problem): string {
+/** A clear message for an error code. An unknown code gets the general message. `holdMinutes` comes from GET /rules. */
+export function explain(language: Language, problem: Problem, holdMinutes?: number): string {
   const message = problems[language][problem.code] ?? problems[language].INTERNAL_ERROR;
-  return typeof message === 'function' ? message(problem) : message;
+  return typeof message === 'function' ? message(problem, holdMinutes) : message;
 }

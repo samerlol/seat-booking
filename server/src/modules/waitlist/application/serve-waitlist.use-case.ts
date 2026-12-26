@@ -52,17 +52,22 @@ export class ServeWaitlistUseCase {
       if (!(await this.sections.lockNeedsCheckForUpdate(tx, section))) return null; // another worker finished it
       const seats = await this.seats.lockOfferableSeatsForUpdate(tx, section);
 
-      // 2. Find the first person who fits.
-      for (const entry of await this.waitlist.findEntriesThatFit(tx, section, seats.length)) {
-        if (!(await this.waitlist.lockWaitingEntryForUpdate(tx, entry.id))) continue; // left the waitlist just now
-        const hold = await this.holds.insertActiveHold(tx, section.eventId, entry.userId, entry.id);
-        if (!hold) continue; // got another hold just now
+      // 2. Find the first person who fits. Almost always that is the first one we read. If a whole group left or got
+      // another hold just now, reading again finds the people behind them.
+      for (;;) {
+        const entries = await this.waitlist.findEntriesThatFit(tx, section, seats.length);
+        if (entries.length === 0) break;
+        for (const entry of entries) {
+          if (!(await this.waitlist.lockWaitingEntryForUpdate(tx, entry.id))) continue; // left the waitlist just now
+          const hold = await this.holds.insertActiveHold(tx, section.eventId, entry.userId, entry.id);
+          if (!hold) continue; // got another hold just now
 
-        await this.waitlist.markOffered(tx, entry.id);
-        const seatIds = pickSeats(seats, entry.count);
-        await this.holds.insertHoldSeats(tx, hold.id, section.eventId, seatIds);
-        await this.seats.markHeld(tx, section.eventId, seatIds);
-        return hold.id;
+          await this.waitlist.markOffered(tx, entry.id);
+          const seatIds = pickSeats(seats, entry.count);
+          await this.holds.insertHoldSeats(tx, hold.id, section.eventId, seatIds);
+          await this.seats.markHeld(tx, section.eventId, seatIds);
+          return hold.id;
+        }
       }
 
       // 3. Nobody fits. The seats go back on sale and the section is done.
