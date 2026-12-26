@@ -20,12 +20,17 @@ export class EventsController {
   }
 
   @Get('seats')
-  async seats(@UserId() _userId: string, @Param('eventId') eventId: string) {
+  async seats(@UserId() userId: string, @Param('eventId') eventId: string) {
     const seats = await this.db.query(
-      `SELECT id AS "seatId", section, row, number,
-              CASE status WHEN 'releasing' THEN 'held' ELSE status END AS status
-       FROM seats WHERE event_id = $1 ORDER BY section, row, number`,
-      [eventId],
+      `SELECT s.id AS "seatId", s.section, s.row, s.number,
+              CASE WHEN s.status = 'held' AND h.user_id = $2 AND h.expires_at > clock_timestamp() THEN 'mine'
+                   WHEN s.status = 'releasing' THEN 'held'
+                   ELSE s.status END AS status
+       FROM seats s
+       LEFT JOIN hold_seats hs ON hs.event_id = s.event_id AND hs.seat_id = s.id AND hs.live
+       LEFT JOIN holds h ON h.id = hs.hold_id
+       WHERE s.event_id = $1 ORDER BY s.section, s.row, s.number`,
+      [eventId, userId],
     );
     if (seats.length === 0) throw eventNotFound();
     return seats;
