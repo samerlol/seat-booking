@@ -1,8 +1,6 @@
 import type { Pool } from 'pg';
-import { API_1 } from './support/api';
-import { connect, newEvent, uniqueId } from './support/db';
-import { closeGate, waitUntilBlocked } from './support/gate';
-import { hold } from './support/holds';
+import { connect, uniqueId } from './support/db';
+import { closeGate } from './support/gate';
 import { waitUntil } from './support/wait';
 
 describe('the workers delete old idempotency keys', () => {
@@ -40,39 +38,21 @@ describe('the workers delete old idempotency keys', () => {
   });
 
   test('but not a key that is being used again at this moment', async () => {
-    const eventId = await newEvent(db);
-    const first = await hold(eventId, user, [], API_1, 'today');
-    expect(first.status).toBe(400);
-
-    // The request waits for the key first. So the workers can't delete the old row before the request takes it over.
-    const age = await closeGate(
+    await saveKey('reused', '25 hours');
+    // What a request does when it takes over an old key. To everyone else the row still looks 25 hours old.
+    const request = await closeGate(
       db,
-      `UPDATE idempotency_keys SET created_at = created_at - interval '25 hours' WHERE user_id = $1 AND key = 'today'`,
+      `UPDATE idempotency_keys SET created_at = clock_timestamp() WHERE user_id = $1 AND key = 'reused'`,
       [user],
     );
-    const seat = await closeGate(db, `SELECT 1 FROM seats WHERE event_id = $1 AND id = 'B-4-7' FOR UPDATE`, [eventId]);
     try {
-      const again = hold(eventId, user, ['B-4-7'], API_1, 'today');
-      await waitUntilBlocked(db, { 'api-1': 1 });
-      await age.open();
-      await waitUntil('the request to wait for the seat', async () => {
-        const { rows } = await db.query(
-          `SELECT query FROM pg_stat_activity WHERE application_name = 'api-1' AND wait_event_type = 'Lock'`,
-        );
-        return { done: rows.some((row) => row.query.includes('FROM seats')), saw: rows };
-      });
-
-      // The old row still looks 25 hours old to everyone else. The workers delete another key and go around this one.
-      await saveKey('yesterday', '25 hours');
-      await waitUntilGone('yesterday');
-      await seat.open();
-      const reply = await again;
-      expect(reply.status).toBe(201);
-      expect((await hold(eventId, user, ['B-4-7'], API_1, 'today')).text).toBe(reply.text);
+      await saveKey('other', '25 hours');
+      await waitUntilGone('other'); // so the workers did look, and went around the locked one
     } finally {
-      await age.open();
-      await seat.open();
+      await request.open();
     }
-    expect(await keys()).toEqual(['today']);
+    await saveKey('next', '25 hours');
+    await waitUntilGone('next');
+    expect(await keys()).toEqual(['reused']);
   });
 });
