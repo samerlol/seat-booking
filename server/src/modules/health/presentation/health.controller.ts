@@ -1,9 +1,9 @@
 import { setTimeout as wait } from 'node:timers/promises';
 import { Controller, Get, Inject } from '@nestjs/common';
 import type Redis from 'ioredis';
-import { DataSource } from 'typeorm';
 import { readServiceConfig } from '../../../config/config';
-import { REDIS } from '../../../infrastructure/connections.module';
+import { Database } from '../../../infrastructure/database/database';
+import { REDIS } from '../../../infrastructure/redis/redis.module';
 
 type Status = 'up' | 'down';
 
@@ -23,7 +23,7 @@ export class HealthController {
   private readonly instance = readServiceConfig().instance;
 
   constructor(
-    @Inject(DataSource) private readonly db: DataSource,
+    @Inject(Database) private readonly db: Database,
     @Inject(REDIS) private readonly redis: Redis,
   ) {}
 

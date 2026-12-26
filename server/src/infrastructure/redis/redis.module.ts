@@ -1,16 +1,9 @@
 import { once } from 'node:events';
 import { Global, Inject, Logger, Module, type OnApplicationShutdown } from '@nestjs/common';
 import Redis from 'ioredis';
-import { DataSource } from 'typeorm';
-import { readServiceConfig } from '../config/config';
-import { databaseOptions } from './database/database-options';
+import { readServiceConfig } from '../../config/config';
 
 export const REDIS = Symbol('REDIS');
-
-function connectDatabase(): Promise<DataSource> {
-  const { instance, databaseUrl } = readServiceConfig();
-  return new DataSource(databaseOptions(instance, databaseUrl)).initialize();
-}
 
 async function connectRedis(): Promise<Redis> {
   const redis = new Redis(readServiceConfig().redisUrl, {
@@ -27,20 +20,13 @@ async function connectRedis(): Promise<Redis> {
 
 @Global()
 @Module({
-  providers: [
-    { provide: DataSource, useFactory: connectDatabase },
-    { provide: REDIS, useFactory: connectRedis },
-  ],
-  exports: [DataSource, REDIS],
+  providers: [{ provide: REDIS, useFactory: connectRedis }],
+  exports: [REDIS],
 })
-export class ConnectionsModule implements OnApplicationShutdown {
-  constructor(
-    @Inject(DataSource) private readonly db: DataSource,
-    @Inject(REDIS) private readonly redis: Redis,
-  ) {}
+export class RedisModule implements OnApplicationShutdown {
+  constructor(@Inject(REDIS) private readonly redis: Redis) {}
 
-  async onApplicationShutdown(): Promise<void> {
+  onApplicationShutdown(): void {
     this.redis.disconnect();
-    await this.db.destroy();
   }
 }
