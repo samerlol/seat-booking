@@ -1,5 +1,6 @@
 /** Anything that can run SQL: a TypeORM transaction, or the plain connection the tests use. */
 export interface Db {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- rows have no type
   query(sql: string, values?: unknown[]): Promise<any[]>;
 }
 
