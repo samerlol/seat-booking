@@ -321,7 +321,7 @@ describe('races with the waitlist', () => {
   });
 
   test('20 people who join at the same moment get the places 1 to 20', async () => {
-    const people = Array.from({ length: 20 }, (_, i) => `fan-${i}`);
+    const people = Array.from({ length: 20 }, () => uniqueId('fan'));
     const replies = await Promise.all(people.map((user, i) => join(eventId, user, 'B', 1, i % 2 === 0 ? API_1 : API_2)));
     const places = replies.map((reply) => reply.body.position);
     expect([...places].sort((a, b) => a - b)).toEqual(people.map((_, i) => i + 1));

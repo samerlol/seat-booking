@@ -49,3 +49,9 @@ Real mistakes the AI made on this project, how each was found, and the fix.
 - **What was wrong:** SPEC.md and the code comments said that joining and releasing lock the section so that a release either sees a new entry or happens before it. That is true even without the locks. The real reasons were missing: joining needs the lock so that two people don't get the same position, and releasing needs it to avoid a deadlock with a worker. No test covered either reason. The first tests also passed without the worker's own section lock, which stops a release from being lost.
 - **How it was found:** The AI removed protections one at a time in copies of the project. All 28 waitlist and T3 tests still passed without the worker's section lock, so it checked what each of the other section locks was really for.
 - **Fix:** Three new tests. Without the locks they fail with an offer that never comes, two people at the same position, and a 500 caused by a deadlock. The spec and the comments now give the real reasons. The code itself did not change.
+
+## 9. A new test only passed the first time
+
+- **What was wrong:** The test for 20 people joining at once used the same 20 names in every run. `GET /me` lists a user's entries for all events, so the second run read the entries of the first one and failed.
+- **How it was found:** By running the full suite 4 times on each of two fresh copies. In both, the test passed once and then failed 3 times. The database showed that the places themselves were right.
+- **Fix:** The test now makes new names each time, like the other tests that read `/me`.
