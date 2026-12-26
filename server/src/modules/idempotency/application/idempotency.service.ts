@@ -23,7 +23,7 @@ interface Work {
    * Counts a request with a key for the rate limit, but not if it gets a saved answer. It refuses by throwing.
    * A request without a key was already counted before the transaction.
    */
-  countRequest?: () => Promise<void>;
+  countRequest: () => Promise<void>;
   run: () => Promise<object>;
 }
 
@@ -44,7 +44,7 @@ export class IdempotencyService {
     if (saved?.fingerprint === fingerprint) return { status: saved.status, body: saved.body };
 
     // Throwing rolls everything back. So a 429 or a crash is never saved, and the key stays free.
-    if (key !== undefined) await work.countRequest?.();
+    if (key !== undefined) await work.countRequest();
     if (saved) throw new DomainError('IDEMPOTENCY_KEY_REUSED', 'This Idempotency-Key was used for another request');
 
     const answer = await run(work);

@@ -1,16 +1,27 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type Redis from 'ioredis';
 import { DomainError } from '../../../common/domain-error';
-import { MAX_HOLD_REQUESTS, MAX_HOLD_REQUESTS_WITHOUT_REDIS, RATE_LIMIT_SECONDS } from '../../../config/rules';
+import {
+  MAX_CONFIRM_REQUESTS,
+  MAX_HOLD_REQUESTS,
+  MAX_HOLD_REQUESTS_WITHOUT_REDIS,
+  MAX_JOIN_REQUESTS,
+  RATE_LIMIT_SECONDS,
+} from '../../../config/rules';
 import { REDIS } from '../../../infrastructure/redis/redis.module';
 import { MemoryWindow } from '../infrastructure/memory-window';
 import { peekTurn, takeTurn } from '../infrastructure/sliding-window';
 
 const WINDOW_MS = RATE_LIMIT_SECONDS * 1000;
 
-/** `name` is the beginning of the key in Redis. Without Redis, each API counts alone up to `alone`. */
+/**
+ * Each action has its own count. With one count for all, too many hold requests could stop someone from confirming.
+ * `name` is the beginning of the key in Redis. Without Redis, each API counts alone up to `alone`.
+ */
 const LIMITS = {
   hold: { name: 'hold-requests', max: MAX_HOLD_REQUESTS, alone: MAX_HOLD_REQUESTS_WITHOUT_REDIS, what: 'hold requests' },
+  join: { name: 'join-requests', max: MAX_JOIN_REQUESTS, alone: MAX_JOIN_REQUESTS, what: 'waitlist requests' },
+  confirm: { name: 'confirm-requests', max: MAX_CONFIRM_REQUESTS, alone: MAX_CONFIRM_REQUESTS, what: 'confirm requests' },
 };
 export type LimitedAction = keyof typeof LIMITS;
 
