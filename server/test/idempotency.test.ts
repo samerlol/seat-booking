@@ -225,7 +225,8 @@ describe('a confirm with an Idempotency-Key', () => {
 test.each([
   ['empty', ''],
   ['longer than 255 characters', 'k'.repeat(256)],
-  ['too long for Postgres to index', Array.from({ length: 300 }, () => uniqueId('')).join('')],
+  // 5.5 KB: too long for a Postgres index, but short enough to get through nginx.
+  ['too long for Postgres to index', Array.from({ length: 150 }, () => uniqueId('')).join('')],
 ])('400 INVALID_REQUEST for a key that is %s', async (_, badKey) => {
   const reply = await hold(eventId, sara, ['B-4-7'], PROXY, badKey);
   expect(reply.status).toBe(400);
