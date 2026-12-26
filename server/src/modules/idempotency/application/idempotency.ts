@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
 import type { Request } from 'express';
 import type { DataSource, EntityManager } from 'typeorm';
-import { ApiError, invalidRequest } from '../../../common/errors';
+import { DomainError, invalidRequest } from '../../../common/domain-error';
 import { IDEMPOTENCY_KEY_HOURS, MAX_IDEMPOTENCY_KEY_LENGTH } from '../../../config/rules';
 
 /** The Idempotency-Key header, or undefined if the client didn't send one. */
@@ -25,7 +25,8 @@ interface Work {
   key: string | undefined;
   /** What makes two requests "the same": the action, its target and the body. */
   request: unknown[];
-  successStatus: number;
+  /** Turns a result or a refusal into the answer. Comes from the controller, because only that knows HTTP. */
+  toAnswer: (outcome: object | DomainError) => Answer;
   /** Runs before new work, but not before a saved answer. It refuses by throwing. */
   checkLimit?: () => Promise<void>;
   run: (tx: EntityManager) => Promise<object>;
@@ -45,7 +46,7 @@ export function answerOnce(db: DataSource, work: Work): Promise<Answer> {
 
     // Throwing rolls everything back. So a 429 or a crash is never saved, and the key stays free.
     await work.checkLimit?.();
-    if (saved) throw new ApiError(422, 'IDEMPOTENCY_KEY_REUSED', 'This Idempotency-Key was used for another request');
+    if (saved) throw new DomainError('IDEMPOTENCY_KEY_REUSED', 'This Idempotency-Key was used for another request');
 
     const answer = await run(tx, work);
     if (key !== undefined) {
@@ -61,11 +62,11 @@ export function answerOnce(db: DataSource, work: Work): Promise<Answer> {
 }
 
 /** A refusal, like 409, is an answer too. It is saved and committed, so the work must refuse before it writes. */
-async function run(tx: EntityManager, { run, successStatus }: Work): Promise<Answer> {
+async function run(tx: EntityManager, { run, toAnswer }: Work): Promise<Answer> {
   try {
-    return { status: successStatus, body: JSON.stringify(await run(tx)) };
+    return toAnswer(await run(tx));
   } catch (error) {
-    if (error instanceof ApiError) return { status: error.status, body: JSON.stringify(error.body) };
+    if (error instanceof DomainError) return toAnswer(error);
     throw error;
   }
 }

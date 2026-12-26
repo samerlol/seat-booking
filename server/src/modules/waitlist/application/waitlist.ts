@@ -1,5 +1,5 @@
 import type { DataSource } from 'typeorm';
-import { ApiError, eventNotFound, invalidRequest } from '../../../common/errors';
+import { DomainError, eventNotFound, invalidRequest } from '../../../common/domain-error';
 import { isUuid } from '../../../common/is-uuid';
 import { MAX_SEATS_PER_HOLD } from '../../../config/rules';
 
@@ -23,7 +23,7 @@ export function joinWaitlist(db: DataSource, eventId: string, userId: string, bo
       [eventId, userId, section, count],
     );
     if (!entry) {
-      throw new ApiError(409, 'ALREADY_ON_WAITLIST', `You are already on the waitlist for section ${section}`);
+      throw new DomainError('ALREADY_ON_WAITLIST', `You are already on the waitlist for section ${section}`);
     }
     // This entry is the newest, so its position is the number of people waiting.
     const [waiting] = await tx.query(
@@ -47,7 +47,7 @@ export async function leaveWaitlist(db: DataSource, entryId: string, userId: str
   ]);
   if (!entry) throw entryNotFound();
   if (entry.status === 'offered') {
-    throw new ApiError(409, 'ENTRY_NOT_WAITING', 'You already got an offer for this entry');
+    throw new DomainError('ENTRY_NOT_WAITING', 'You already got an offer for this entry');
   }
 }
 
@@ -60,4 +60,4 @@ function readEntry(body: unknown): { section: string; count: number } {
   return { section, count };
 }
 
-const entryNotFound = () => new ApiError(404, 'ENTRY_NOT_FOUND', 'This waitlist entry does not exist');
+const entryNotFound = () => new DomainError('ENTRY_NOT_FOUND', 'This waitlist entry does not exist');

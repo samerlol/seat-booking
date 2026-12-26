@@ -1,6 +1,6 @@
 import { Controller, Get, Inject, Param } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { eventNotFound } from '../../../common/errors';
+import { eventNotFound } from '../../../common/domain-error';
 import { UserId } from '../../../common/http/current-user.decorator';
 
 @Controller('events/:eventId')

@@ -9,6 +9,7 @@ import { answerOnce, IdempotencyKey, type Answer } from '../../idempotency/appli
 import { Jobs } from '../../../infrastructure/queue/job-queue';
 import { checkRateLimit } from '../../rate-limiting/application/rate-limiter';
 import { UserId } from '../../../common/http/current-user.decorator';
+import { jsonAnswer } from '../../../common/http/error-answer';
 
 @Controller()
 export class HoldsController {
@@ -34,7 +35,7 @@ export class HoldsController {
       userId,
       key,
       request: ['hold', eventId, body],
-      successStatus: 201,
+      toAnswer: jsonAnswer(201),
       checkLimit: () => checkRateLimit(this.redis, userId),
       run: async (tx) => (newHold = await createHold(tx, eventId, userId, body)),
     });
@@ -54,7 +55,7 @@ export class HoldsController {
       userId,
       key,
       request: ['confirm', holdId, body],
-      successStatus: 200,
+      toAnswer: jsonAnswer(200),
       run: (tx) => confirmHold(tx, holdId, userId),
     });
     send(response, answer);

@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import type Redis from 'ioredis';
-import { ApiError } from '../../../common/errors';
+import { DomainError } from '../../../common/domain-error';
 import { MAX_HOLD_REQUESTS, RATE_LIMIT_SECONDS } from '../../../config/rules';
 import { takeTurn } from '../infrastructure/sliding-window';
 
@@ -20,10 +20,9 @@ export async function checkRateLimit(redis: Redis, userId: string): Promise<void
 }
 
 const rateLimited = (seconds: number) =>
-  new ApiError(
-    429,
+  new DomainError(
     'RATE_LIMITED',
     `Too many hold requests. Try again in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}`,
     {},
-    { 'Retry-After': String(seconds) },
+    seconds,
   );

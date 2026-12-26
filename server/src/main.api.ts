@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { Logger, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { ConnectionsModule } from './infrastructure/connections.module';
-import { ErrorFilter } from './common/errors';
+import { ErrorFilter } from './common/http/error.filter';
 import { EventsController } from './modules/events/presentation/events.controller';
 import { HealthController } from './modules/health/presentation/health.controller';
 import { HoldsController } from './modules/holds/presentation/holds.controller';

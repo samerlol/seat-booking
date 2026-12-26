@@ -1,5 +1,5 @@
 import type { EntityManager } from 'typeorm';
-import { ApiError, eventNotFound, invalidRequest } from '../../../common/errors';
+import { DomainError, eventNotFound, invalidRequest } from '../../../common/domain-error';
 import { insertHold, takeSeats } from '../infrastructure/insert-hold';
 import { MAX_SEATS_PER_HOLD } from '../../../config/rules';
 
@@ -61,12 +61,12 @@ function readSeatIds(body: unknown): string[] {
 }
 
 const activeHoldExists = () =>
-  new ApiError(409, 'ACTIVE_HOLD_EXISTS', 'You already have an active hold. Confirm or cancel it first');
+  new DomainError('ACTIVE_HOLD_EXISTS', 'You already have an active hold. Confirm or cancel it first');
 
-function seatUnavailable(seatIds: string[]): ApiError {
+function seatUnavailable(seatIds: string[]): DomainError {
   const message =
     seatIds.length === 1
       ? `Seat ${seatIds[0]} is not free`
       : `Seats ${seatIds.slice(0, -1).join(', ')} and ${seatIds.at(-1)} are not free`;
-  return new ApiError(409, 'SEAT_UNAVAILABLE', message, { unavailable: seatIds });
+  return new DomainError('SEAT_UNAVAILABLE', message, { unavailable: seatIds });
 }

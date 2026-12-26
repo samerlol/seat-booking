@@ -1,6 +1,6 @@
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
 import type { Request } from 'express';
-import { invalidRequest } from '../errors';
+import { invalidRequest } from '../domain-error';
 import { MAX_USER_ID_LENGTH } from '../../config/rules';
 
 /** The user's name from the X-User-Id header. */

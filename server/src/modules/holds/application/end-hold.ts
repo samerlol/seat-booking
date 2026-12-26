@@ -1,5 +1,5 @@
 import type { DataSource, EntityManager } from 'typeorm';
-import { ApiError } from '../../../common/errors';
+import { DomainError } from '../../../common/domain-error';
 import { isUuid } from '../../../common/is-uuid';
 
 /**
@@ -133,6 +133,6 @@ async function release(tx: EntityManager, hold: LockedHold, status: 'cancelled' 
 /** B-4-9 comes before B-4-10. */
 const bySeatNumber = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
 
-const holdNotFound = () => new ApiError(404, 'HOLD_NOT_FOUND', 'This hold does not exist');
-const holdExpired = () => new ApiError(409, 'HOLD_EXPIRED', 'This hold has expired and its seats were released');
-const holdNotActive = () => new ApiError(409, 'HOLD_NOT_ACTIVE', 'This hold has already ended');
+const holdNotFound = () => new DomainError('HOLD_NOT_FOUND', 'This hold does not exist');
+const holdExpired = () => new DomainError('HOLD_EXPIRED', 'This hold has expired and its seats were released');
+const holdNotActive = () => new DomainError('HOLD_NOT_ACTIVE', 'This hold has already ended');
