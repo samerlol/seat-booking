@@ -12,6 +12,7 @@ describe('expiry', () => {
   let queue: Queue;
   let eventId: string;
   let sara: string;
+  let omar: string;
   let holdId: string;
 
   beforeAll(() => {
@@ -21,7 +22,7 @@ describe('expiry', () => {
   afterAll(() => Promise.all([db.end(), queue.close()]));
   beforeEach(async () => {
     eventId = await newEvent(db);
-    sara = uniqueId('sara');
+    [sara, omar] = [uniqueId('sara'), uniqueId('omar')];
     holdId = (await hold(eventId, sara, ['B-4-7', 'B-4-8'])).body.holdId;
   });
   afterEach(async () => {
@@ -61,11 +62,11 @@ describe('expiry', () => {
 
   test('the job of a cancelled hold does not free the seat for a second time', async () => {
     await cancel(holdId, sara);
-    await hold(eventId, 'omar', ['B-4-7']);
+    await hold(eventId, omar, ['B-4-7']);
     await db.query(MOVE_EXPIRY, [holdId, 0]);
     await runExpiryJob();
     expect(await holdStatus(db, holdId)).toBe('cancelled');
-    expect(await seatStatus(eventId, 'B-4-7', 'omar')).toBe('mine');
+    expect(await seatStatus(eventId, 'B-4-7', omar)).toBe('mine');
   });
 
   test('the workers expire a hold whose job was lost, and its seats are free again', async () => {
@@ -85,7 +86,7 @@ describe('expiry', () => {
       expect(await holdStatus(db, holdId)).toBe('active');
       expect((await me(sara)).activeHold).toBeNull();
       expect(await seatStatus(eventId, 'B-4-7', sara)).toBe('held');
-      expect(await seatStatus(eventId, 'B-4-7', 'omar')).toBe('held');
+      expect(await seatStatus(eventId, 'B-4-7', omar)).toBe('held');
 
       // Sara wants a new hold, with one of her old seats. The API and a worker now both try to expire
       // her old hold. B-4-7 is not in the new hold, so the API can only be waiting because of the old one.

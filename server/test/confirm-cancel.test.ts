@@ -8,6 +8,7 @@ import { cancel, confirm, hold, holdStatus, me, MOVE_EXPIRY, seatStatus, waitUnt
 let db: Pool;
 let eventId: string;
 let sara: string;
+let omar: string;
 
 beforeAll(() => {
   db = connect();
@@ -15,7 +16,7 @@ beforeAll(() => {
 afterAll(() => db.end());
 beforeEach(async () => {
   eventId = await newEvent(db);
-  sara = uniqueId('sara');
+  [sara, omar] = [uniqueId('sara'), uniqueId('omar')];
 });
 afterEach(async () => {
   expect(await findProblems(db, eventId)).toEqual([]);
@@ -75,7 +76,7 @@ describe('DELETE /holds/:holdId', () => {
     const reply = await cancel(holdId, sara);
     expect(reply.status).toBe(204);
     expect(reply.body).toBeUndefined();
-    expect((await hold(eventId, 'omar', ['B-4-7'])).status).toBe(201);
+    expect((await hold(eventId, omar, ['B-4-7'])).status).toBe(201);
     expect((await hold(eventId, sara, ['B-4-8'])).status).toBe(201);
   });
 
@@ -101,7 +102,7 @@ describe.each([
 ])('%s: 404 HOLD_NOT_FOUND', (_, action) => {
   test('for a hold that belongs to someone else, which stays active', async () => {
     const holdId = await holdSeats(sara, ['B-4-7']);
-    expectError(await action(holdId, 'omar'), 404, 'HOLD_NOT_FOUND');
+    expectError(await action(holdId, omar), 404, 'HOLD_NOT_FOUND');
     expect(await holdStatus(db, holdId)).toBe('active');
   });
 

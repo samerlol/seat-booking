@@ -2,7 +2,8 @@ import { createServer, connect, type AddressInfo, type Socket } from 'node:net';
 import { setTimeout as pause } from 'node:timers/promises';
 
 /**
- * A network link to a real service that a test can cut, to act out that service going down.
+ * A network link to a real service. A test can cut it, as if the service went down, or freeze it, as if
+ * the service hangs: the connection stays open, but no answer comes back.
  * `delay` makes connecting take longer, in milliseconds.
  */
 export async function openLink(host: string, port: number, delay = 0) {
@@ -27,6 +28,9 @@ export async function openLink(host: string, port: number, delay = 0) {
 
   return {
     port: (server.address() as AddressInfo).port,
+    async freeze() {
+      for (const socket of sockets) socket.unpipe();
+    },
     async cut() {
       if (!server.listening) return;
       const closed = new Promise((resolve) => server.close(resolve));
