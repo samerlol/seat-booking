@@ -41,6 +41,13 @@ describe('the limit itself, with a short window and the real Redis', () => {
     }
   });
 
+  test('allows exactly 10 of 50 at the same moment', async () => {
+    // All 50 are sent before the first answer comes back. If the limit read the count in one step and
+    // added to it in another, all 50 would read "0 so far".
+    const waits = await Promise.all(Array.from({ length: 50 }, () => takeTurn(redis, user, 10, 60_000)));
+    expect(waits.filter((wait) => wait === 0)).toHaveLength(10);
+  });
+
   test('a refused request does not count, so trying again does not make the wait longer', async () => {
     expect(await takeTurn(redis, user, 1, 60_000)).toBe(0);
     await pause(50);
