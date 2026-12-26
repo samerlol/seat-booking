@@ -62,3 +62,32 @@ test('every label is translated', () => {
     if (name !== 'otherLanguage') assert.match(show(label), ARABIC, name);
   }
 });
+
+test('the seat limit in the text comes from the API, with the right words for the number', () => {
+  assert.equal(texts.en.choose(6), 'Choose up to 6 free seats.');
+  assert.equal(texts.en.choose(1), 'Choose one free seat.');
+  assert.equal(texts.ar.choose(6), 'اختر حتى 6 مقاعد متاحة.');
+  assert.equal(texts.ar.choose(1), 'اختر مقعدًا واحدًا متاحًا.');
+  assert.equal(texts.ar.choose(2), 'اختر حتى مقعدين متاحين.');
+  assert.equal(texts.ar.choose(12), 'اختر حتى 12 مقعدًا متاحًا.');
+});
+
+test('the hold time in the text comes from the API too, and is left out if it is not known', () => {
+  const expired = (language: 'en' | 'ar', holdMinutes?: number) => explain(language, { code: 'HOLD_EXPIRED' }, holdMinutes);
+  assert.match(expired('en', 10), /A hold lasts 10 minutes\.$/);
+  assert.match(expired('en', 1), /A hold lasts 1 minute\.$/);
+  assert.match(expired('ar', 10), /مدة الحجز المؤقت 10 دقائق\.$/);
+  assert.match(expired('ar', 15), /مدة الحجز المؤقت 15 دقيقة\.$/);
+  assert.match(expired('ar', 2), /مدة الحجز المؤقت دقيقتان\.$/);
+  for (const language of ['en', 'ar'] as const) assert.doesNotMatch(expired(language), /\d|undefined/);
+});
+
+test('no text has a number of its own, so a changed rule can never be shown wrong', () => {
+  for (const language of ['en', 'ar'] as const) {
+    for (const [name, label] of Object.entries(texts[language])) {
+      if (typeof label === 'string') assert.doesNotMatch(label, /\d/, name);
+    }
+    const withoutNumbers = CODES.filter((code) => code !== 'RATE_LIMITED');
+    for (const code of withoutNumbers) assert.doesNotMatch(explain(language, { code }), /\d/, code);
+  }
+});

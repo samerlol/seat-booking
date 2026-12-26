@@ -15,6 +15,10 @@ export interface EventInfo {
   timezone: string;
   sections: string[];
 }
+export interface Rules {
+  maxSeatsPerHold: number;
+  holdMinutes: number;
+}
 export interface WaitlistEntry {
   entryId: string;
   section: string;
@@ -31,6 +35,7 @@ export interface Me {
 }
 
 export const getEvent = (user: string) => call<EventInfo>(user, 'GET', `/events/${EVENT_ID}`);
+export const getRules = (user: string) => call<Rules>(user, 'GET', '/rules');
 export const getSeats = (user: string) => call<Seat[]>(user, 'GET', `/events/${EVENT_ID}/seats`);
 export const getMe = (user: string) => call<Me>(user, 'GET', '/me');
 

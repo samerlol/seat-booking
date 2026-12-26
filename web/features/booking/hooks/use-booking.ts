@@ -1,28 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Problem } from '../../../shared/problems.ts';
-import { getEvent, getMe, getSeats, type EventInfo, type Me, type Seat } from '../api/booking-api.ts';
+import { getEvent, getMe, getRules, getSeats, type EventInfo, type Me, type Rules, type Seat } from '../api/booking-api.ts';
 
 const PAUSE_MS = 1_000;
 
 export interface Booking {
   event: EventInfo;
+  rules: Rules;
   seats: Seat[];
   me: Me;
   /** Add this to Date.now() to get the server's time. */
   clockOffset: number;
 }
 
-/** Reads the seat map and /me every second. Also gives a function to read them right now. */
+/** Reads the seat map and /me every second, the event and the rules once. Also gives a function to read right now. */
 export function useBooking(user: string) {
   const [booking, setBooking] = useState<Booking | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const event = useRef<EventInfo | null>(null);
+  const rules = useRef<Rules | null>(null);
   const lastSent = useRef(0);
 
   const refresh = useCallback(async () => {
     const number = ++lastSent.current;
-    const [info, seats, me] = await Promise.all([
+    const [info, numbers, seats, me] = await Promise.all([
       event.current ?? getEvent(user),
+      rules.current ?? getRules(user),
       getSeats(user),
       getMe(user),
     ]);
@@ -30,11 +33,12 @@ export function useBooking(user: string) {
     if (number !== lastSent.current) return;
 
     if ('ok' in info && info.ok) event.current = info.data;
-    const failed = [info, seats, me].find((answer) => 'ok' in answer && !answer.ok);
+    if ('ok' in numbers && numbers.ok) rules.current = numbers.data;
+    const failed = [info, numbers, seats, me].find((answer) => 'ok' in answer && !answer.ok);
     setProblem(failed && 'problem' in failed ? failed.problem : null);
-    if (event.current && seats.ok && me.ok) {
+    if (event.current && rules.current && seats.ok && me.ok) {
       const clockOffset = Date.parse(me.data.serverTime) - Date.now();
-      setBooking({ event: event.current, seats: seats.data, me: me.data, clockOffset });
+      setBooking({ event: event.current, rules: rules.current, seats: seats.data, me: me.data, clockOffset });
     }
   }, [user]);
 

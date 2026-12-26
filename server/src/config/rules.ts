@@ -1,7 +1,7 @@
 /**
  * The numbers from the task's rules. Change a rule here.
- * The page has its own copies: 6 seats and 50 characters in web/shared/rules.ts, "6 seats" in
- * web/shared/texts.ts, and "10 minutes" in web/shared/problems.ts.
+ * The page gets the seat limit and the hold time from GET /rules. Its only own copy is the length of a name,
+ * in web/shared/rules.ts.
  */
 export const MAX_USER_ID_LENGTH = 50;
 export const MAX_SEATS_PER_HOLD = 6;

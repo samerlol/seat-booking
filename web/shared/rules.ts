@@ -1,3 +1,2 @@
-/** The page's own copies of two rules. The API checks them in any case (server/src/config/rules.ts). */
-export const MAX_SEATS = 6;
+/** The page's own copy of one rule. The API checks it in any case (server/src/config/rules.ts). */
 export const MAX_NAME_LENGTH = 50;
