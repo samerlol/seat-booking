@@ -2,10 +2,16 @@ import 'reflect-metadata';
 import { Logger, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { Background } from './worker/background';
-import { ConnectionsModule } from './infrastructure/connections.module';
-import { Jobs } from './infrastructure/queue/job-queue';
+import { DatabaseModule } from './infrastructure/database/database.module';
+import { QueueModule } from './infrastructure/queue/queue.module';
+import { RedisModule } from './infrastructure/redis/redis.module';
+import { HoldsModule } from './modules/holds/holds.module';
+import { WaitlistModule } from './modules/waitlist/waitlist.module';
 
-@Module({ imports: [ConnectionsModule], providers: [Jobs, Background] })
+@Module({
+  imports: [DatabaseModule, RedisModule, QueueModule, HoldsModule, WaitlistModule],
+  providers: [Background],
+})
 class WorkerModule {}
 
 async function start(): Promise<void> {

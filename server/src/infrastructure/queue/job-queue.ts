@@ -1,6 +1,6 @@
 import { Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
 import { Queue } from 'bullmq';
-import type { Section } from '../../modules/holds/application/end-hold';
+import type { Section } from '../../modules/events/domain/section';
 import { CHECK_WAITLIST, EXPIRE_HOLD, QUEUE } from './job-names';
 import { HOLD_MINUTES } from '../../config/rules';
 

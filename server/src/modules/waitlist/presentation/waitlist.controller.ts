@@ -1,11 +1,11 @@
 import { Body, Controller, Delete, HttpCode, Inject, Param, Post } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import { UserId } from '../../../common/http/current-user.decorator';
+import { Database } from '../../../infrastructure/database/database';
 import { joinWaitlist, leaveWaitlist } from '../application/waitlist';
 
 @Controller()
 export class WaitlistController {
-  constructor(@Inject(DataSource) private readonly db: DataSource) {}
+  constructor(@Inject(Database) private readonly db: Database) {}
 
   @Post('events/:eventId/waitlist')
   join(@UserId() userId: string, @Param('eventId') eventId: string, @Body() body: unknown) {

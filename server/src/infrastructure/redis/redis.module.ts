@@ -1,8 +1,6 @@
 import { once } from 'node:events';
 import { Global, Inject, Logger, Module, type OnApplicationShutdown } from '@nestjs/common';
 import Redis from 'ioredis';
-import { DataSource } from 'typeorm';
-import { databaseOptions } from './database/database-options';
 
 export const REDIS = Symbol('REDIS');
 
@@ -21,20 +19,13 @@ async function connectRedis(): Promise<Redis> {
 
 @Global()
 @Module({
-  providers: [
-    { provide: DataSource, useFactory: () => new DataSource(databaseOptions(process.env.INSTANCE!)).initialize() },
-    { provide: REDIS, useFactory: connectRedis },
-  ],
-  exports: [DataSource, REDIS],
+  providers: [{ provide: REDIS, useFactory: connectRedis }],
+  exports: [REDIS],
 })
-export class ConnectionsModule implements OnApplicationShutdown {
-  constructor(
-    @Inject(DataSource) private readonly db: DataSource,
-    @Inject(REDIS) private readonly redis: Redis,
-  ) {}
+export class RedisModule implements OnApplicationShutdown {
+  constructor(@Inject(REDIS) private readonly redis: Redis) {}
 
-  async onApplicationShutdown(): Promise<void> {
+  onApplicationShutdown(): void {
     this.redis.disconnect();
-    await this.db.destroy();
   }
 }

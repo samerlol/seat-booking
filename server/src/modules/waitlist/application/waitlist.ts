@@ -1,9 +1,9 @@
-import type { DataSource } from 'typeorm';
 import { DomainError, eventNotFound, invalidRequest } from '../../../common/domain-error';
 import { isUuid } from '../../../common/is-uuid';
 import { MAX_SEATS_PER_HOLD } from '../../../config/rules';
+import type { Database } from '../../../infrastructure/database/database';
 
-export function joinWaitlist(db: DataSource, eventId: string, userId: string, body: unknown) {
+export function joinWaitlist(db: Database, eventId: string, userId: string, body: unknown) {
   return db.transaction(async (tx) => {
     const { section, count } = readEntry(body);
 
@@ -34,7 +34,7 @@ export function joinWaitlist(db: DataSource, eventId: string, userId: string, bo
   });
 }
 
-export async function leaveWaitlist(db: DataSource, entryId: string, userId: string): Promise<void> {
+export async function leaveWaitlist(db: Database, entryId: string, userId: string): Promise<void> {
   if (!isUuid(entryId)) throw entryNotFound();
   const [, left] = await db.query(
     `UPDATE waitlist_entries SET status = 'cancelled' WHERE id = $1 AND user_id = $2 AND status = 'waiting'`,

@@ -1,22 +1,28 @@
-import { Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type Redis from 'ioredis';
 import { DomainError } from '../../../common/domain-error';
 import { MAX_HOLD_REQUESTS, RATE_LIMIT_SECONDS } from '../../../config/rules';
+import { REDIS } from '../../../infrastructure/redis/redis.module';
 import { takeTurn } from '../infrastructure/sliding-window';
 
-const log = new Logger('RateLimit');
+@Injectable()
+export class RateLimiter {
+  private readonly log = new Logger('RateLimit');
 
-/** Refuses the request if the user has already sent 10 in the last minute (R8). */
-export async function checkRateLimit(redis: Redis, userId: string): Promise<void> {
-  let waitMs: number;
-  try {
-    waitMs = await takeTurn(redis, userId, MAX_HOLD_REQUESTS, RATE_LIMIT_SECONDS * 1000);
-  } catch (error) {
-    // Postgres still prevents double booking. Stopping all sales would be worse than losing the limit for a while.
-    log.error(`Redis did not answer, so a hold request went on without the limit: ${error instanceof Error ? error.message : error}`);
-    return;
+  constructor(@Inject(REDIS) private readonly redis: Redis) {}
+
+  /** Refuses the request if the user has already sent 10 in the last minute (R8). */
+  async checkHoldRequest(userId: string): Promise<void> {
+    let waitMs: number;
+    try {
+      waitMs = await takeTurn(this.redis, userId, MAX_HOLD_REQUESTS, RATE_LIMIT_SECONDS * 1000);
+    } catch (error) {
+      // Postgres still prevents double booking. Stopping all sales would be worse than losing the limit for a while.
+      this.log.error(`Redis did not answer, so a hold request went on without the limit: ${error instanceof Error ? error.message : error}`);
+      return;
+    }
+    if (waitMs > 0) throw rateLimited(Math.ceil(waitMs / 1000));
   }
-  if (waitMs > 0) throw rateLimited(Math.ceil(waitMs / 1000));
 }
 
 const rateLimited = (seconds: number) =>

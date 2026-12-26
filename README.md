@@ -88,11 +88,11 @@ Where to find each rule in `server/src`:
 | Rule | File |
 |---|---|
 | All numbers from the rules, such as 10 minutes and 6 seats | `config/rules.ts` |
-| R1, R2, R3: holding seats | `modules/holds/application/create-hold.ts`, `modules/holds/infrastructure/insert-hold.ts` |
-| R4, R5, R6: confirm, cancel, expire | `modules/holds/application/end-hold.ts` |
+| R1, R2, R3: holding seats | `modules/holds/application/create-hold.use-case.ts`, `modules/holds/infrastructure/hold.repository.ts` |
+| R4, R5, R6: confirm, cancel, expire | `confirm-hold`, `cancel-hold` and `expire-hold.use-case.ts` in `modules/holds/application/`, `modules/holds/domain/hold.ts` |
 | R7: waitlist and offers | `modules/waitlist/application/serve-waitlist.ts`, `modules/waitlist/domain/pick-seats.ts` |
 | R8: rate limit | `modules/rate-limiting/` |
-| R9: idempotency | `modules/idempotency/application/idempotency.ts` |
+| R9: idempotency | `modules/idempotency/` |
 | R10: jobs, and the check for missed work | `worker/background.ts`, `infrastructure/queue/` |
 
 **Live updates:** the page asks for the seat map and the user's own data every second. I chose polling because it is simple, works with two API instances without extra parts, and recovers by itself after a lost connection. Other people's changes showed up in under a second when I measured it. The cost is many requests, and that is the first thing that would break at a larger size (see DESIGN.md).

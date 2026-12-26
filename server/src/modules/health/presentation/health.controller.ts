@@ -2,7 +2,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { Controller, Get, Inject } from '@nestjs/common';
 import type Redis from 'ioredis';
 import { DataSource } from 'typeorm';
-import { REDIS } from '../../../infrastructure/connections.module';
+import { REDIS } from '../../../infrastructure/redis/redis.module';
 
 type Status = 'up' | 'down';
 
