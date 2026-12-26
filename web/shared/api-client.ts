@@ -1,32 +1,4 @@
-import type { Problem } from './texts.ts';
-
-export interface Seat {
-  seatId: string;
-  section: string;
-  row: number;
-  number: number;
-  status: 'free' | 'held' | 'booked' | 'mine';
-}
-export interface EventInfo {
-  name: string;
-  startsAt: string;
-  timezone: string;
-  sections: string[];
-}
-export interface WaitlistEntry {
-  entryId: string;
-  section: string;
-  count: number;
-  status: 'waiting' | 'offered';
-  position: number | null;
-  offer: { status: 'active' | 'expired' } | null;
-}
-export interface Me {
-  activeHold: { holdId: string; seatIds: string[]; expiresAt: string; fromWaitlist: boolean } | null;
-  bookings: { bookingId: string; seatIds: string[] }[];
-  waitlist: WaitlistEntry[];
-  serverTime: string;
-}
+import type { Problem } from './problems.ts';
 
 /** `status` is null if there was no answer at all. */
 export type Answer<T> =

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { explain, texts } from '../lib/texts.ts';
+import { explain } from '../shared/problems.ts';
+import { texts } from '../shared/texts.ts';
 
 const ARABIC = /[\u0600-\u06FF]/;
 const LATIN = /[A-Za-z]/;

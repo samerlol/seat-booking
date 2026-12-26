@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { call, type EventInfo, type Me, type Seat } from '../lib/api.ts';
-import type { Problem } from '../lib/texts.ts';
+import type { Problem } from '../../../shared/problems.ts';
+import { getEvent, getMe, getSeats, type EventInfo, type Me, type Seat } from '../api/booking-api.ts';
 
-export const EVENT_ID = 'summer-concert';
 const PAUSE_MS = 1_000;
 
 export interface Booking {
@@ -23,9 +22,9 @@ export function useBooking(user: string) {
   const refresh = useCallback(async () => {
     const number = ++lastSent.current;
     const [info, seats, me] = await Promise.all([
-      event.current ?? call<EventInfo>(user, 'GET', `/events/${EVENT_ID}`),
-      call<Seat[]>(user, 'GET', `/events/${EVENT_ID}/seats`),
-      call<Me>(user, 'GET', '/me'),
+      event.current ?? getEvent(user),
+      getSeats(user),
+      getMe(user),
     ]);
     // A newer request was sent, for example after pressing Hold. This answer could be older than that.
     if (number !== lastSent.current) return;

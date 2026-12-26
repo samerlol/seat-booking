@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Me } from '../lib/api.ts';
-import { ranOut } from '../lib/ran-out.ts';
+import type { Me } from '../features/booking/api/booking-api.ts';
+import { ranOut } from '../features/booking/model/ran-out.ts';
 
 const hold = { holdId: 'old', seatIds: ['B-4-7'], expiresAt: '2027-01-01T10:10:00.000Z', fromWaitlist: false };
 const BEFORE_THE_END = '2027-01-01T10:09:59.000Z';

@@ -1,4 +1,4 @@
-import type { Me } from './api.ts';
+import type { Me } from '../api/booking-api.ts';
 
 /** Did the hold we saw last run out? Then the user must be told, because it just disappears from /me. */
 export function ranOut(before: Me['activeHold'], me: Me): boolean {
