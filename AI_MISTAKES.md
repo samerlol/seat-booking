@@ -67,3 +67,9 @@ Real mistakes the AI made on this project, how each was found, and the fix.
 - **What was wrong:** The first version of the load script only failed if it found a double booking or a missing one. Server errors were printed, but the script still ended with success, so CI would not have noticed them.
 - **How it was found:** By running it against a copy of the project without the seat lock. The database index prevented double bookings, 22 users got an `INTERNAL_ERROR`, and the script ended with exit code 0.
 - **Fix:** Every error except `SEAT_UNAVAILABLE`, which only means losing a race, now makes the script fail. It does fail on the broken copy.
+
+## 12. The page didn't always say that a hold ran out
+
+- **What was wrong:** The page marked a hold as "ended by the user" as soon as Confirm was pressed, even if the confirm then failed. If that hold ran out later, the user was not told. The notice was also skipped if a waitlist offer arrived at the same moment.
+- **How it was found:** I suspected the first case while reading the code again, and reproduced it in a browser: the confirm got a 500, the hold ran out, and the page still only said "Something went wrong". I found the second case while fixing the first.
+- **Fix:** One small function, `ranOut`, now compares the last hold with the new state. It has its own tests, and the browser check now shows the notice.

@@ -4,6 +4,7 @@
     "lib": ["dom", "dom.iterable", "esnext"],
     "module": "esnext",
     "moduleResolution": "bundler",
+    "allowJs": true,
     "strict": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,

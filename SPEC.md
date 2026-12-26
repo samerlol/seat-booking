@@ -173,7 +173,9 @@ The consistency check: no seat belongs to two active or confirmed holds, seat st
 - **Idempotency keys:** each press of Hold or Confirm gets a new key. If no answer came, or a 5xx or 429, pressing again for the same request sends the same key.
 - **Selection:** a selected seat that someone else takes leaves the selection by itself.
 - **Languages:** all texts are in one file, and TypeScript refuses a text that is missing in one language. Arabic sets `dir="rtl"` on the whole page. Seat ids are isolated as left to right.
-- **Tests:** the time display, the countdown, the texts and the keys have automatic tests. The page itself is checked by hand in a browser.
+- **Expired holds:** a hold that runs out just disappears from `/me`. So the page remembers the last hold it saw and tells the user when it ran out.
+- **No answer:** after 10 seconds a request counts as failed, so one lost answer can't stop the updates.
+- **Tests:** the time display, the countdown, the texts, the keys and the expiry notice have automatic tests. The page itself is checked by hand in a browser.
 
 ## 7. Known limits
 

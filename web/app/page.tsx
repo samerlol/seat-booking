@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { call, type Answer } from '../lib/api.ts';
+import { call, type Answer, type Me } from '../lib/api.ts';
 import { Attempts } from '../lib/attempt.ts';
+import { ranOut } from '../lib/ran-out.ts';
 import { texts, type Problem } from '../lib/texts.ts';
 import { eventTime, type Language } from '../lib/time.ts';
 import { HoldPanel, MAX_SEATS, NameForm, ProblemMessage, SeatIds, SeatMap, Waitlist } from './parts.tsx';
@@ -49,18 +50,14 @@ function BookingPage({ user, language }: { user: string; language: Language }) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<{ problem: Problem; since: number } | null>(null);
   const attempts = useRef(new Attempts());
-  const lastHold = useRef<{ holdId: string; expiresAt: string } | null>(null);
-  const endedByUser = useRef('');
+  const lastHold = useRef<Me['activeHold']>(null);
 
   // Tell the user when a hold ran out. Otherwise it would just disappear.
   useEffect(() => {
     if (!booking) return;
     const before = lastHold.current;
     lastHold.current = booking.me.activeHold;
-    const isOver = before && Date.parse(before.expiresAt) <= Date.parse(booking.me.serverTime);
-    if (isOver && !booking.me.activeHold && before.holdId !== endedByUser.current) {
-      setFailure({ problem: { code: 'HOLD_EXPIRED' }, since: Date.now() });
-    }
+    if (ranOut(before, booking.me)) setFailure({ problem: { code: 'HOLD_EXPIRED' }, since: Date.now() });
   }, [booking]);
 
   if (!booking) {
@@ -101,13 +98,12 @@ function BookingPage({ user, language }: { user: string; language: Language }) {
     const answer = await actOnce(`/events/${EVENT_ID}/holds`, { seatIds: selected });
     if (answer.ok) setChoice([]);
   }
-  function confirm(holdId: string) {
-    endedByUser.current = holdId;
-    return actOnce(`/holds/${holdId}/confirm`);
-  }
   function cancel(holdId: string) {
-    endedByUser.current = holdId;
-    return act(() => call(user, 'DELETE', `/holds/${holdId}`));
+    return act(async () => {
+      const answer = await call(user, 'DELETE', `/holds/${holdId}`);
+      if (answer.ok) lastHold.current = null; // it did not run out, even if its time ends right now
+      return answer;
+    });
   }
 
   const viewerZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -127,7 +123,7 @@ function BookingPage({ user, language }: { user: string; language: Language }) {
             hold={hold}
             clockOffset={clockOffset}
             busy={busy}
-            onConfirm={() => confirm(hold.holdId)}
+            onConfirm={() => actOnce(`/holds/${hold.holdId}/confirm`)}
             onCancel={() => cancel(hold.holdId)}
           />
         ) : (

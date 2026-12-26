@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useState, type FormEvent } from 'react';
 import type { Me, Seat, WaitlistEntry } from '../lib/api.ts';
 import { explain, texts, type Problem } from '../lib/texts.ts';
 import { countdown, type Language } from '../lib/time.ts';
@@ -8,9 +8,11 @@ export const MAX_SEATS = 6;
 /** Seat ids stay left to right in Arabic too. */
 export function SeatIds({ ids }: { ids: string[] }) {
   return ids.map((id) => (
-    <bdi key={id} dir="ltr" className="seat-id">
-      {id}
-    </bdi>
+    <Fragment key={id}>
+      <bdi dir="ltr" className="seat-id">
+        {id}
+      </bdi>{' '}
+    </Fragment>
   ));
 }
 
