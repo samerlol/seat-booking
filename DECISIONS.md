@@ -165,6 +165,7 @@ The AI suggested these defaults and I accepted them.
 | Rate limit | 400s and 409s count, but 429s don't, so `Retry-After` stays accurate |
 | Order of hold checks | Saved response, rate limit, valid request, active hold, then seats |
 | Same key, different request | 422, including when one key is used to confirm two different holds |
+| `Idempotency-Key` that is empty or longer than 255 characters | 400. Postgres can't index very long values, so a huge key would cause a 500. Added in phase 6 |
 | `unavailable` list | Inside the `error` object |
 | Leaving the waitlist | 204 if waiting or already left, 404 if not yours, 409 `ENTRY_NOT_WAITING` if already offered |
 | Cancelling an expired hold | 409 `HOLD_NOT_ACTIVE`, the only code the task lists that fits |
