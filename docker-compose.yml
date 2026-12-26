@@ -127,6 +127,14 @@ services:
       worker-1: { condition: service_started }
       worker-2: { condition: service_started }
 
+  # The page's own tests. They need no other service. Also part of "npm test".
+  web-test:
+    build:
+      context: ./web
+      target: test
+    image: seat-booking-web-test
+    profiles: ["test"]
+
   # Not started by "docker compose up". Run it with "npm run load".
   load:
     <<: *server

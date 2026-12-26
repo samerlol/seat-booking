@@ -172,6 +172,8 @@ The AI suggested these defaults and I accepted them.
 | `X-User-Id` from curl | Raw Arabic also works and is the same user. A stray `%` is kept as typed |
 | `/health` | Always 200, showing `up` or `down` for each service |
 | Page updates | Polls every second. Simple, and works with two API instances |
+| How the page reaches the API | Through the page's own address (`/api/...`), and Next.js passes it on. No CORS setup, and it works on any port. Costs one extra step per request. Added in phase 8 |
+| No answer from the API | The page gives up after 10 seconds, says so, and uses the same key if the user presses again. Added in phase 8 |
 | Countdown | Uses server time, so a wrong computer clock doesn't matter |
 | Arabic page | Uses the digits 0-9, to match the seat ids |
 | Code layout | One NestJS codebase with API and worker entry points, plus the web app |

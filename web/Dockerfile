@@ -1,9 +1,15 @@
-FROM node:24-alpine AS build
+FROM node:24-alpine AS source
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+
+# Used by "npm test".
+FROM source AS test
+CMD ["npm", "test"]
+
+FROM source AS build
 RUN npm run build
 
 FROM node:24-alpine
