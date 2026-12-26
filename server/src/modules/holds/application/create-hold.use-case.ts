@@ -41,6 +41,11 @@ export class CreateHoldUseCase {
 
   async execute(request: CreateHoldRequest, toAnswer: ToAnswer): Promise<Answer> {
     const { eventId, userId, key, body } = request;
+    const checkLimit = () => this.rateLimiter.checkHoldRequest(userId);
+    // Before anything else, so a refused request never needs a database connection. A request with a key may have
+    // a saved answer, and that comes before the limit (D13). So its limit is checked inside the transaction.
+    if (key === undefined) await checkLimit();
+
     // The user's last hold may be over without any worker having noticed yet.
     await this.expireHold.executeForUser(eventId, userId);
 
@@ -51,7 +56,7 @@ export class CreateHoldUseCase {
         key,
         request: ['hold', eventId, body],
         toAnswer,
-        checkLimit: () => this.rateLimiter.checkHoldRequest(userId),
+        checkLimit: key === undefined ? undefined : checkLimit,
         run: async () => (newHold = await this.holdSeats(tx, request)),
       }),
     );
