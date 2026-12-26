@@ -1,4 +1,7 @@
-import type { EntityManager } from 'typeorm';
+/** Anything that can run SQL: a TypeORM transaction, or the plain connection the tests use. */
+interface Db {
+  query(sql: string, values?: unknown[]): Promise<any[]>;
+}
 
 export interface NewEvent {
   id: string;
@@ -13,7 +16,7 @@ const ROWS = 10;
 const SEATS_PER_ROW = 10;
 
 /** Creates an event with 500 free seats. Does nothing if the event already exists. */
-export async function createEvent(db: EntityManager, event: NewEvent): Promise<void> {
+export async function createEvent(db: Db, event: NewEvent): Promise<void> {
   const created = await db.query(
     `INSERT INTO events (id, name, starts_at, timezone)
      VALUES ($1, $2, $3::timestamp AT TIME ZONE $4, $4)
