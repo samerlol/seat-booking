@@ -90,7 +90,7 @@ Where to find each rule in `server/src`:
 | All numbers from the rules, such as 10 minutes and 6 seats | `config/rules.ts` |
 | R1, R2, R3: holding seats | `modules/holds/application/create-hold.use-case.ts`, `modules/holds/infrastructure/hold.repository.ts` |
 | R4, R5, R6: confirm, cancel, expire | `confirm-hold`, `cancel-hold` and `expire-hold.use-case.ts` in `modules/holds/application/`, `modules/holds/domain/hold.ts` |
-| R7: waitlist and offers | `modules/waitlist/application/serve-waitlist.ts`, `modules/waitlist/domain/pick-seats.ts` |
+| R7: waitlist and offers | `modules/waitlist/application/serve-waitlist.use-case.ts`, `modules/waitlist/domain/pick-seats.ts` |
 | R8: rate limit | `modules/rate-limiting/` |
 | R9: idempotency | `modules/idempotency/` |
 | R10: jobs, and the check for missed work | `worker/background.ts`, `infrastructure/queue/` |

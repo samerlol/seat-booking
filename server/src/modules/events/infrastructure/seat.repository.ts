@@ -1,10 +1,26 @@
 import { Injectable } from '@nestjs/common';
 import type { Tx } from '../../../infrastructure/database/database';
-import type { SeatStatus } from '../domain/seat';
+import type { SeatOnMap, SeatPosition, SeatStatus } from '../domain/seat';
+import type { Section } from '../domain/section';
 
 /** Every status is written out in the SQL, because the partial indexes and the reader need to see it. */
 @Injectable()
 export class SeatRepository {
+  /** All seats of the event as this user sees them. */
+  findSeatMap(tx: Tx, eventId: string, userId: string): Promise<SeatOnMap[]> {
+    return tx.query(
+      `SELECT s.id AS "seatId", s.section, s.row, s.number,
+              CASE WHEN s.status = 'held' AND h.user_id = $2 AND h.expires_at > clock_timestamp() THEN 'mine'
+                   WHEN s.status = 'releasing' THEN 'held'
+                   ELSE s.status END AS status
+       FROM seats s
+       LEFT JOIN hold_seats hs ON hs.event_id = s.event_id AND hs.seat_id = s.id AND hs.live
+       LEFT JOIN holds h ON h.id = hs.hold_id
+       WHERE s.event_id = $1 ORDER BY s.section, s.row, s.number`,
+      [eventId, userId],
+    );
+  }
+
   /**
    * Requests for the same seat wait here, one behind the other. ORDER BY makes everyone lock in the same order,
    * so two requests can't block each other. Seats that don't exist are missing from the result.
@@ -14,6 +30,15 @@ export class SeatRepository {
       eventId,
       seatIds,
     ]);
+  }
+
+  /** Locks every seat of the section that can be offered to somebody on the waitlist. */
+  lockOfferableSeatsForUpdate(tx: Tx, { eventId, section }: Section): Promise<SeatPosition[]> {
+    return tx.query(
+      `SELECT id, row, number FROM seats
+       WHERE event_id = $1 AND section = $2 AND status IN ('free', 'releasing') ORDER BY id FOR UPDATE`,
+      [eventId, section],
+    );
   }
 
   async markHeld(tx: Tx, eventId: string, seatIds: string[]): Promise<void> {
@@ -35,6 +60,13 @@ export class SeatRepository {
          WHERE e.event_id = s.event_id AND e.section = s.section AND e.status = 'waiting') THEN 'releasing' ELSE 'free' END
        WHERE s.event_id = $1 AND s.id = ANY($2)`,
       [eventId, seatIds],
+    );
+  }
+  /** Nobody on the waitlist wants these seats, so everyone can buy them again. */
+  async putReleasingSeatsOnSale(tx: Tx, { eventId, section }: Section): Promise<void> {
+    await tx.query(
+      `UPDATE seats SET status = 'free' WHERE event_id = $1 AND section = $2 AND status = 'releasing'`,
+      [eventId, section],
     );
   }
 }

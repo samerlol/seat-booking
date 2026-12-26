@@ -12,7 +12,7 @@ function connectDatabase(): Promise<DataSource> {
 @Global()
 @Module({
   providers: [{ provide: DataSource, useFactory: connectDatabase }, Database],
-  exports: [DataSource, Database],
+  exports: [Database],
 })
 export class DatabaseModule implements OnApplicationShutdown {
   constructor(@Inject(DataSource) private readonly source: DataSource) {}

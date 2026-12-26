@@ -1,20 +1,23 @@
 import { Body, Controller, Delete, HttpCode, Inject, Param, Post } from '@nestjs/common';
 import { UserId } from '../../../common/http/current-user.decorator';
-import { Database } from '../../../infrastructure/database/database';
-import { joinWaitlist, leaveWaitlist } from '../application/waitlist';
+import { JoinWaitlistUseCase, type JoinedWaitlist } from '../application/join-waitlist.use-case';
+import { LeaveWaitlistUseCase } from '../application/leave-waitlist.use-case';
 
 @Controller()
 export class WaitlistController {
-  constructor(@Inject(Database) private readonly db: Database) {}
+  constructor(
+    @Inject(JoinWaitlistUseCase) private readonly joinWaitlist: JoinWaitlistUseCase,
+    @Inject(LeaveWaitlistUseCase) private readonly leaveWaitlist: LeaveWaitlistUseCase,
+  ) {}
 
   @Post('events/:eventId/waitlist')
-  join(@UserId() userId: string, @Param('eventId') eventId: string, @Body() body: unknown) {
-    return joinWaitlist(this.db, eventId, userId, body);
+  join(@UserId() userId: string, @Param('eventId') eventId: string, @Body() body: unknown): Promise<JoinedWaitlist> {
+    return this.joinWaitlist.execute(eventId, userId, body);
   }
 
   @Delete('waitlist/:entryId')
   @HttpCode(204)
-  leave(@UserId() userId: string, @Param('entryId') entryId: string) {
-    return leaveWaitlist(this.db, entryId, userId);
+  leave(@UserId() userId: string, @Param('entryId') entryId: string): Promise<void> {
+    return this.leaveWaitlist.execute(entryId, userId);
   }
 }

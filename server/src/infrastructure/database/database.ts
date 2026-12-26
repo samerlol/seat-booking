@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
-/** Anything that can run SQL: a transaction, or the database itself for a single statement. */
+/** Anything that can run SQL: a transaction, the database itself for a single statement, or a connection of the tests. */
 export interface Tx {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- rows have no type
   query(sql: string, values?: unknown[]): Promise<any[]>;

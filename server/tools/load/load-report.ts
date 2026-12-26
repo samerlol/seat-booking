@@ -1,4 +1,4 @@
-import type { Db } from '../../src/modules/events/infrastructure/create-event';
+import type { Tx } from '../../src/infrastructure/database/database';
 
 /** 95% of the values are this small or smaller. */
 export function percentile95(values: number[]): number {
@@ -11,7 +11,7 @@ export function percentile95(values: number[]): number {
  * to another booking or active hold (R1). It doesn't look at hold_seats.live or seats.status, because a
  * bug could make those wrong too.
  */
-export async function countSeats(db: Db, eventId: string): Promise<{ booked: number; doubleBooked: number }> {
+export async function countSeats(db: Tx, eventId: string): Promise<{ booked: number; doubleBooked: number }> {
   const [seats] = await db.query(
     `SELECT count(*)::int AS "booked", (count(*) FILTER (WHERE owners > 1))::int AS "doubleBooked"
      FROM (

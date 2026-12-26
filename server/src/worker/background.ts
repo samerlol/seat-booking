@@ -6,7 +6,7 @@ import { Database } from '../infrastructure/database/database';
 import { CHECK_WAITLIST, EXPIRE_HOLD, QUEUE } from '../infrastructure/queue/job-names';
 import type { Section } from '../modules/events/domain/section';
 import { ExpireHoldUseCase } from '../modules/holds/application/expire-hold.use-case';
-import { ServeWaitlist } from '../modules/waitlist/application/serve-waitlist';
+import { ServeWaitlistUseCase } from '../modules/waitlist/application/serve-waitlist.use-case';
 
 /**
  * Finds work in two ways. BullMQ jobs make it fast. The sweep makes it certain: every second it looks
@@ -22,7 +22,7 @@ export class Background implements OnApplicationBootstrap, BeforeApplicationShut
   constructor(
     @Inject(Database) private readonly db: Database,
     @Inject(ExpireHoldUseCase) private readonly expireHold: ExpireHoldUseCase,
-    @Inject(ServeWaitlist) private readonly serveWaitlist: ServeWaitlist,
+    @Inject(ServeWaitlistUseCase) private readonly serveWaitlist: ServeWaitlistUseCase,
   ) {}
 
   onApplicationBootstrap(): void {

@@ -1,7 +1,16 @@
 import { Module } from '@nestjs/common';
 import { EventsModule } from '../events/events.module';
 import { HoldsModule } from '../holds/holds.module';
-import { ServeWaitlist } from './application/serve-waitlist';
+import { JoinWaitlistUseCase } from './application/join-waitlist.use-case';
+import { LeaveWaitlistUseCase } from './application/leave-waitlist.use-case';
+import { ServeWaitlistUseCase } from './application/serve-waitlist.use-case';
+import { WaitlistRepository } from './infrastructure/waitlist.repository';
 
-@Module({ imports: [EventsModule, HoldsModule], providers: [ServeWaitlist], exports: [ServeWaitlist] })
+const useCases = [JoinWaitlistUseCase, LeaveWaitlistUseCase, ServeWaitlistUseCase];
+
+@Module({
+  imports: [EventsModule, HoldsModule],
+  providers: [...useCases, WaitlistRepository],
+  exports: useCases,
+})
 export class WaitlistModule {}
