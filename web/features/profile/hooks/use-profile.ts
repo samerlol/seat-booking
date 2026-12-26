@@ -12,6 +12,8 @@ export function useProfile() {
   const [profile, setProfile] = useState<Profile | null>(null);
   useEffect(() => {
     const language = localStorage.getItem('language') === 'ar' ? 'ar' : 'en';
+    // The server can't know the name, so the first render is empty in both places and the page is drawn after this.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setProfile({ name: localStorage.getItem('name') ?? '', language });
   }, []);
   useEffect(() => {

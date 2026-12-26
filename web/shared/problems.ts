@@ -53,6 +53,6 @@ const problems: Record<Language, Record<string, string | ((problem: Problem) => 
 
 /** A clear message for an error code. An unknown code gets the general message. */
 export function explain(language: Language, problem: Problem): string {
-  const message = problems[language][problem.code] ?? problems[language].INTERNAL_ERROR!;
+  const message = problems[language][problem.code] ?? problems[language].INTERNAL_ERROR;
   return typeof message === 'function' ? message(problem) : message;
 }

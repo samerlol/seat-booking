@@ -52,6 +52,8 @@ export function useBooking(user: string) {
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       stopped = true;
+      // The rule is about refs to elements. Here the newest number is the right one.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
       lastSent.current++; // an answer for the old name must not arrive after the name changed
       document.removeEventListener('visibilitychange', onVisible);
       setBooking(null);
