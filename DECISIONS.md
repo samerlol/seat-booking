@@ -98,13 +98,15 @@ The AI wrote the "Rejected" lists. For decisions 2 to 10 it wrote them after I h
 ## 9. Redis is down (R8)
 
 - **Question:** The rate limit lives in Redis. Without it, do we refuse holds or allow them without a limit?
-- **Decision:** Allow holds without the limit and log an error. This goes in the README as a known limit.
-- **Reason:** Postgres still prevents double booking, and stopping all sales is worse than losing the limit for a while.
+- **Decision:** Allow holds, but each API then counts in its own memory and allows 20 per minute and user. It logs an error each time. This goes in the README as a known limit.
+- **Reason:** Postgres still prevents double booking, and stopping all sales is worse than a limit that is not exact for a while.
 - **Rejected:**
   - Refuse holds with a 503: a Redis failure would stop all sales.
   - Count in Postgres instead: a second rate limiter to build and explain.
+  - No limit at all. This was my first decision, but one user could then send any number of requests.
+- **Trade-off:** A user can send up to 40 hold requests per minute while Redis is down, and a restart forgets the count.
 - **Follows from this:** The Redis call needs a short timeout, so that a slow Redis can't block holds.
-- **Source:** Mine.
+- **Source:** Mine. The limit in memory came later: AI suggested, I accepted.
 
 ## 10. Arabic names in the X-User-Id header
 
@@ -146,7 +148,8 @@ The AI wrote the "Rejected" lists. For decisions 2 to 10 it wrote them after I h
 - **Rejected:**
   - Check the limit first: a repeated request could use up the limit, or get a 429 instead of its saved response.
   - Claim the key in its own transaction: a crash would leave a claimed key with no response.
-- **Source:** Mine.
+- **Added later:** A user over the limit gets the 429 before any transaction starts. Without a key there is no saved response, so the limit can come first. With a key, the API first looks at the limit without counting, and goes on only if the key has a saved response or was accepted within the last minute. The price is one more Redis call for each request with a key.
+- **Source:** Mine. The early 429: AI suggested, I accepted.
 
 ## 14. Database library
 
@@ -165,6 +168,26 @@ The AI wrote the "Rejected" lists. For decisions 2 to 10 it wrote them after I h
   - A script that runs when Postgres starts for the first time. It never runs on an existing volume.
   - A migration with the password in it. Production would get a password that everyone can read.
 - **Trade-off:** Two passwords instead of one, and `seats_app` can still change or delete every row. The passwords in `docker-compose.yml` are only for the local setup. Production takes both from a secret store.
+- **Source:** AI suggested, I accepted.
+
+## 16. How long may a request wait for the database?
+
+- **Question:** Ten requests for one stuck seat used every database connection of an API, and nobody else got an answer. When should a request give up?
+- **Decision:** After 5 s without a free connection, 3 s waiting for a lock, or 5 s in one statement. The API then answers 503 `SERVER_BUSY` with `Retry-After: 2`. This is not saved, so the same key works again. The workers have the same limits, migrations have none.
+- **Reason:** One stuck seat must not stop everyone else.
+- **Rejected:**
+  - Only limit the wait for a connection: the stuck requests would keep their connections.
+  - Refuse at once if a seat is locked: in T1, the losers need a 409.
+- **Trade-off:** One stuck seat can still slow an API down for a few seconds, and a very slow computer now shows errors.
+- **Source:** AI suggested, I accepted.
+
+## 17. Limits for joining a waitlist and confirming
+
+- **Question:** The task only limits hold requests. Should joining and confirming have a limit too?
+- **Decision:** Yes. 20 joins and 30 confirms per minute and user, each with its own count. Failed requests count, repeated answers don't.
+- **Reason:** Both use a database connection and take locks, so one user could keep them busy.
+- **Rejected:** Sharing the 10 hold requests. Too many hold requests could then stop someone from confirming their seats.
+- **Trade-off:** Two 429 answers that the task doesn't mention.
 - **Source:** AI suggested, I accepted.
 
 ## Smaller choices
