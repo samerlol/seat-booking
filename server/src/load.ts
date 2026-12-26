@@ -38,6 +38,8 @@ async function load(): Promise<void> {
   print('Total run time', `${seconds.toFixed(1)} s`);
 
   if (doubleBooked > 0) throw new Error('Some seats were booked twice');
+  const unexpected = [...failures.keys()].filter((code) => code !== 'SEAT_UNAVAILABLE'); // losing a race is normal
+  if (unexpected.length > 0) throw new Error(`Unexpected errors: ${unexpected.join(', ')}`);
   if (booked !== confirmedSeats) throw new Error(`Users were told that ${confirmedSeats} seats are booked`);
 }
 
