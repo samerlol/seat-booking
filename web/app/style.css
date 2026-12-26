@@ -1,0 +1,31 @@
+/* Only logical properties (inline-start, not left), so Arabic mirrors the whole page by itself. */
+body { margin: 0; font-family: system-ui, sans-serif; color: #1c1c1c; background: #f5f5f3; }
+main { max-width: 1100px; margin-inline: auto; padding: 16px; }
+h1, h2, h3 { margin-block: 0 8px; }
+h1 { font-size: 24px; } h2 { font-size: 18px; } h3 { font-size: 15px; margin-block-start: 12px; }
+.line { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-block-end: 12px; }
+header.line { justify-content: space-between; }
+button, input, select { font: inherit; padding: 6px 12px; border: 1px solid #1d5c4d; border-radius: 6px; }
+button { background: #1d5c4d; color: white; cursor: pointer; }
+button.quiet { background: white; color: #1d5c4d; }
+button:disabled { opacity: 0.5; cursor: default; }
+.panel { background: white; border: 1px solid #ddd; border-radius: 8px; padding: 12px; }
+.offer { border: 3px solid #b8860b; background: #fff8e1; }
+.problem { background: #fdecea; border: 1px solid #b3261e; border-radius: 8px; padding: 10px; margin-block: 0 8px; }
+/* The hold and its countdown stay visible while scrolling through the sections. */
+.now { position: sticky; inset-block-start: 0; padding-block: 8px; background: #f5f5f3; z-index: 1; }
+.countdown { font-variant-numeric: tabular-nums; }
+.seat-id { margin-inline-end: 8px; font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; }
+.legend > span { display: inline-flex; gap: 6px; align-items: center; }
+.sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; }
+.row { display: grid; grid-template-columns: 56px repeat(10, 1fr); gap: 3px; align-items: center; margin-block-end: 3px; }
+.row-name { font-size: 13px; }
+/* Not only colours: held is dashed, booked is crossed out, mine and selected have a thick border. */
+.seat { box-sizing: border-box; min-width: 22px; height: 26px; padding: 0; font-size: 12px; border-radius: 4px; }
+.seat:disabled { opacity: 1; }
+.seat.free { background: #e3f1ec; color: #1c1c1c; border: 1px solid #1d5c4d; }
+.seat.selected { background: #1d5c4d; color: white; border: 3px solid #0b2a23; }
+.seat.held { background: #ffe9b8; color: #5c4300; border: 1px dashed #5c4300; }
+.seat.booked { background: #d0d0d0; color: #555; border: 1px solid #999; text-decoration: line-through; }
+.seat.mine { background: #1f4fa3; color: white; border: 3px solid #0d2857; }

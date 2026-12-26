@@ -1,0 +1,63 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { call, type EventInfo, type Me, type Seat } from '../lib/api.ts';
+import type { Problem } from '../lib/texts.ts';
+
+export const EVENT_ID = 'summer-concert';
+const PAUSE_MS = 1_000;
+
+export interface Booking {
+  event: EventInfo;
+  seats: Seat[];
+  me: Me;
+  /** Add this to Date.now() to get the server's time. */
+  clockOffset: number;
+}
+
+/** Reads the seat map and /me every second. Also gives a function to read them right now. */
+export function useBooking(user: string) {
+  const [booking, setBooking] = useState<Booking | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const event = useRef<EventInfo | null>(null);
+  const lastSent = useRef(0);
+
+  const refresh = useCallback(async () => {
+    const number = ++lastSent.current;
+    const [info, seats, me] = await Promise.all([
+      event.current ?? call<EventInfo>(user, 'GET', `/events/${EVENT_ID}`),
+      call<Seat[]>(user, 'GET', `/events/${EVENT_ID}/seats`),
+      call<Me>(user, 'GET', '/me'),
+    ]);
+    // A newer request was sent, for example after pressing Hold. This answer could be older than that.
+    if (number !== lastSent.current) return;
+
+    if ('ok' in info && info.ok) event.current = info.data;
+    const failed = [info, seats, me].find((answer) => 'ok' in answer && !answer.ok);
+    setProblem(failed && 'problem' in failed ? failed.problem : null);
+    if (event.current && seats.ok && me.ok) {
+      const clockOffset = Date.parse(me.data.serverTime) - Date.now();
+      setBooking({ event: event.current, seats: seats.data, me: me.data, clockOffset });
+    }
+  }, [user]);
+
+  useEffect(() => {
+    let stopped = false;
+    async function loop() {
+      while (!stopped) {
+        await refresh();
+        await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
+      }
+    }
+    void loop();
+    // Browsers slow down timers in hidden tabs, so catch up as soon as the tab is visible again.
+    const onVisible = () => void (document.visibilityState === 'visible' && refresh());
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      stopped = true;
+      lastSent.current++; // an answer for the old name must not arrive after the name changed
+      document.removeEventListener('visibilitychange', onVisible);
+      setBooking(null);
+    };
+  }, [refresh]);
+
+  return { booking, problem, refresh };
+}
