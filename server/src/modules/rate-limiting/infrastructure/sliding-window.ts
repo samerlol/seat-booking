@@ -37,15 +37,15 @@ const PEEK = `${LOOK}
   return wait
 `;
 
-/** Counts one request of the user. Returns 0 if it is allowed, or how many milliseconds the user must wait. */
-export async function takeTurn(redis: Redis, userId: string, limit: number, windowMs: number, key = ''): Promise<number> {
-  return Number(await redis.eval(TAKE, 1, `hold-requests:${userId}`, limit, windowMs, key));
+/** Counts one request under this name. Returns 0 if it is allowed, or how many milliseconds the user must wait. */
+export async function takeTurn(redis: Redis, name: string, limit: number, windowMs: number, key = ''): Promise<number> {
+  return Number(await redis.eval(TAKE, 1, name, limit, windowMs, key));
 }
 
 /**
  * Like takeTurn, but it counts nothing. It also returns 0 if a request with the same key was accepted within the
  * window: that one may still be running, and its repeat must get the same answer.
  */
-export async function peekTurn(redis: Redis, userId: string, limit: number, windowMs: number, key: string): Promise<number> {
-  return Number(await redis.eval(PEEK, 1, `hold-requests:${userId}`, limit, windowMs, key));
+export async function peekTurn(redis: Redis, name: string, limit: number, windowMs: number, key: string): Promise<number> {
+  return Number(await redis.eval(PEEK, 1, name, limit, windowMs, key));
 }
