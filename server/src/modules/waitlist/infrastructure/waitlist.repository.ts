@@ -52,7 +52,7 @@ export class WaitlistRepository {
   }
 
   /**
-   * Everyone who would be happy with this number of seats, in the order they joined.
+   * The first 20 people who would be happy with this number of seats, in the order they joined.
    * People with an active hold are left out and keep their place for next time (R2).
    */
   async findEntriesThatFit(tx: Tx, { eventId, section }: Section, freeSeats: number): Promise<WaitingEntry[]> {
@@ -61,7 +61,7 @@ export class WaitlistRepository {
        WHERE event_id = $1 AND section = $2 AND status = 'waiting' AND count <= $3
          AND NOT EXISTS (
            SELECT 1 FROM holds h WHERE h.event_id = e.event_id AND h.user_id = e.user_id AND h.status = 'active')
-       ORDER BY seq`,
+       ORDER BY seq LIMIT 20`,
       [eventId, section, freeSeats],
     );
     return entries.map(({ id, user_id, count }) => ({ id, userId: user_id, count }));
