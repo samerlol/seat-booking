@@ -4,8 +4,22 @@ import { IndexHoldsByUser1798329600000 } from './migrations/1798329600000-index-
 import { IndexWaitlistByUser1798416000000 } from './migrations/1798416000000-index-waitlist-by-user';
 import { CreateAppUser1798502400000 } from './migrations/1798502400000-create-app-user';
 
+/**
+ * How long the API and the workers wait for the database, in milliseconds. Without this, a few requests for one
+ * stuck seat would use every connection and stop everyone else. Migrations have no limits, because they can take long.
+ */
+export const SERVICE_LIMITS = {
+  connectionTimeoutMillis: 5_000, // for a free connection
+  lock_timeout: 3_000,
+  statement_timeout: 5_000,
+};
+
 /** `applicationName` shows up in pg_stat_activity, so we can see who holds or waits for a lock. */
-export function databaseOptions(applicationName: string, databaseUrl: string): DataSourceOptions {
+export function databaseOptions(
+  applicationName: string,
+  databaseUrl: string,
+  limits: Partial<typeof SERVICE_LIMITS> = {},
+): DataSourceOptions {
   return {
     type: 'postgres',
     url: databaseUrl,
@@ -22,6 +36,7 @@ export function databaseOptions(applicationName: string, databaseUrl: string): D
       application_name: applicationName,
       // If a process freezes in the middle of a transaction, Postgres ends it and frees its locks.
       idle_in_transaction_session_timeout: 10_000,
+      ...limits,
     },
   };
 }

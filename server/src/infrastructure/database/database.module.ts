@@ -2,11 +2,11 @@ import { Global, Inject, Module, type OnApplicationShutdown } from '@nestjs/comm
 import { DataSource } from 'typeorm';
 import { readServiceConfig } from '../../config/config';
 import { Database } from './database';
-import { databaseOptions } from './database-options';
+import { databaseOptions, SERVICE_LIMITS } from './database-options';
 
 function connectDatabase(): Promise<DataSource> {
   const { instance, databaseUrl } = readServiceConfig();
-  return new DataSource(databaseOptions(instance, databaseUrl)).initialize();
+  return new DataSource(databaseOptions(instance, databaseUrl, SERVICE_LIMITS)).initialize();
 }
 
 @Global()

@@ -31,7 +31,8 @@ export async function call<T>(
     const problem: Problem = {
       code: data?.error?.code ?? 'INTERNAL_ERROR',
       unavailable: data?.error?.unavailable,
-      waitSeconds: Number(response.headers.get('Retry-After')) || undefined,
+      // A 503 has a Retry-After too, but its message must not disappear after 2 seconds.
+      waitSeconds: (response.status === 429 && Number(response.headers.get('Retry-After'))) || undefined,
     };
     return { ok: false, status: response.status, problem };
   } catch {
