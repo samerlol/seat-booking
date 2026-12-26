@@ -11,5 +11,6 @@ export const MAX_HOLD_REQUESTS_WITHOUT_REDIS = 20; // the same, but each API cou
 export const MAX_JOIN_REQUESTS = 20; // per RATE_LIMIT_SECONDS, our own rule
 export const MAX_CONFIRM_REQUESTS = 30; // per RATE_LIMIT_SECONDS, our own rule
 export const RATE_LIMIT_SECONDS = 60;
+export const USERS_PER_ADDRESS_MINUTES = HOLD_MINUTES; // a name counts for as long as its hold can live
 export const MAX_IDEMPOTENCY_KEY_LENGTH = 255;
 export const IDEMPOTENCY_KEY_HOURS = 24;

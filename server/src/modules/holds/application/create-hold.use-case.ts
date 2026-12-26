@@ -15,6 +15,8 @@ import { ExpireHoldUseCase } from './expire-hold.use-case';
 export interface CreateHoldRequest {
   eventId: string;
   userId: string;
+  /** The network address of the user. */
+  address: string;
   /** The Idempotency-Key, if the client sent one. */
   key: string | undefined;
   body: unknown;
@@ -42,7 +44,8 @@ export class CreateHoldUseCase {
   ) {}
 
   async execute(request: CreateHoldRequest, toAnswer: ToAnswer): Promise<Answer> {
-    const { eventId, userId, key, body } = request;
+    const { eventId, userId, address, key, body } = request;
+    await this.earlyLimit.checkAddress(address, userId, key);
     await this.earlyLimit.check('hold', userId, key);
     // The user's last hold may be over without any worker having noticed yet.
     await this.expireHold.executeForUser(eventId, userId);

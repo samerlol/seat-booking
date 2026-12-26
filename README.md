@@ -113,6 +113,7 @@ The most important ones. The rest, with reasons, are in [DECISIONS.md](DECISIONS
 
 - **T4:** a user can only have one active hold, so ten requests can't all get a 201. "Accepted" means "not 429": one 201, nine 409s and five 429s.
 - **Rate limit:** it covers the last 60 seconds, not a fixed minute. Requests that fail with 400, 409 or 422 count. A 429 and a repeated answer for the same key don't. Joining a waitlist (20 per minute) and confirming (30 per minute) have limits of their own, counted in the same way.
+- **Many names from one address:** without a login, one person can hold seats under many names. `MAX_USERS_PER_ADDRESS` limits the different names per network address within 10 minutes, for holds and waitlists. It is off by default, because the tests and the load script send every name from one address. In production, set it to 20.
 - **Cancelled seats:** if someone is waiting for that section, the seats stay held for a moment until a worker has checked the waitlist. Otherwise they are free at once.
 - **Waitlist and holds:** someone who already has an active hold is skipped, but keeps their place.
 - **Free seats:** joining a waitlist while seats are free is allowed. The page says that the user can hold them directly.
@@ -124,7 +125,8 @@ The most important ones. The rest, with reasons, are in [DECISIONS.md](DECISIONS
 ## Known limits
 
 - **Redis down:** holds still work, but each API then counts alone and allows 20 requests per minute, so a user can send up to 40. The API logs an error each time. Postgres still prevents double booking.
-- **Slow Redis:** each request to hold, join or confirm waits up to 250 ms, or twice that with an `Idempotency-Key`, and is then counted by its API alone.
+- **Slow Redis:** each request to hold, join or confirm waits up to 250 ms, or twice that with an `Idempotency-Key`, and is then counted by its API alone. With `MAX_USERS_PER_ADDRESS`, holding and joining can wait 250 ms more.
+- **`MAX_USERS_PER_ADDRESS`** also refuses real users if more than 20 of them share one address, as in an office or a mobile network. It doesn't replace a login.
 - **Large groups** can wait a long time on the waitlist, because R7 lets smaller groups behind them go first.
 - **One slow result I can't explain:** in a few load runs, the 95th percentile was between 1.5 and 3 seconds instead of about 0.5. There were no double bookings in those runs. I couldn't reproduce it by repeating the same steps or by keeping the processor or the disk busy.
 

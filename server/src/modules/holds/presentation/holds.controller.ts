@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, HttpCode, Inject, Param, Post, Res } from '@nestjs/common';
+import { Body, Controller, Delete, HttpCode, Inject, Ip, Param, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { UserId } from '../../../common/http/current-user.decorator';
 import { jsonAnswer } from '../../../common/http/error-answer';
@@ -19,12 +19,13 @@ export class HoldsController {
   @Post('events/:eventId/holds')
   async create(
     @UserId() userId: string,
+    @Ip() address: string,
     @IdempotencyKey() key: string | undefined,
     @Param('eventId') eventId: string,
     @Body() body: unknown,
     @Res() response: Response,
   ): Promise<void> {
-    send(response, await this.createHold.execute({ eventId, userId, key, body }, jsonAnswer(201)));
+    send(response, await this.createHold.execute({ eventId, userId, address, key, body }, jsonAnswer(201)));
   }
 
   @Post('holds/:holdId/confirm')
