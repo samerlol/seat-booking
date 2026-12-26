@@ -1,10 +1,11 @@
 import { DataSource } from 'typeorm';
+import { readMigrateConfig } from './config/config';
 import { createEvent } from './modules/events/infrastructure/create-event';
 import { databaseOptions } from './infrastructure/database/database-options';
 
 /** Runs once in its own container, before the API and the workers start. Safe to run again. */
 async function migrate(): Promise<void> {
-  const db = await new DataSource(databaseOptions('migrate')).initialize();
+  const db = await new DataSource(databaseOptions('migrate', readMigrateConfig().databaseUrl)).initialize();
   const applied = await db.runMigrations();
   await db.transaction((tx) =>
     createEvent(tx, {

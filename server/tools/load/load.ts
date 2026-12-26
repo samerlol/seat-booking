@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
+import { readLoadConfig } from '../../src/config/config';
 import { createEvent } from '../../src/modules/events/infrastructure/create-event';
 import { databaseOptions } from '../../src/infrastructure/database/database-options';
 import { countSeats, percentile95 } from './load-report';
@@ -13,7 +14,8 @@ const USERS = 1_000;
  * It makes its own event, so it can run again and again.
  */
 async function load(): Promise<void> {
-  const db = await new DataSource(databaseOptions('load')).initialize();
+  const { apiUrl, databaseUrl } = readLoadConfig();
+  const db = await new DataSource(databaseOptions('load', databaseUrl)).initialize();
   const eventId = `load-${randomUUID()}`;
   await db.transaction((tx) =>
     createEvent(tx, { id: eventId, name: 'Load test', localStart: '2027-06-20 20:00', timezone: 'Asia/Amman' }),
@@ -21,7 +23,7 @@ async function load(): Promise<void> {
   console.log(`${USERS} users want 1 to 4 of 500 seats, all at the same moment ...\n`);
 
   const start = performance.now();
-  const { replies, confirmedSeats } = await simulateUsers(process.env.API_URL!, eventId, USERS);
+  const { replies, confirmedSeats } = await simulateUsers(apiUrl, eventId, USERS);
   const seconds = (performance.now() - start) / 1_000;
   const { booked, doubleBooked } = await countSeats(db, eventId);
   await db.destroy();

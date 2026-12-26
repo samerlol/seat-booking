@@ -2,6 +2,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { Controller, Get, Inject } from '@nestjs/common';
 import type Redis from 'ioredis';
 import { DataSource } from 'typeorm';
+import { readServiceConfig } from '../../../config/config';
 import { REDIS } from '../../../infrastructure/connections.module';
 
 type Status = 'up' | 'down';
@@ -19,6 +20,8 @@ function check(answer: Promise<unknown>): Promise<Status> {
 
 @Controller('health')
 export class HealthController {
+  private readonly instance = readServiceConfig().instance;
+
   constructor(
     @Inject(DataSource) private readonly db: DataSource,
     @Inject(REDIS) private readonly redis: Redis,
@@ -27,6 +30,6 @@ export class HealthController {
   @Get()
   async health() {
     const [database, redis] = await Promise.all([check(this.db.query('SELECT 1')), check(this.redis.ping())]);
-    return { database, redis, instance: process.env.INSTANCE };
+    return { database, redis, instance: this.instance };
   }
 }
