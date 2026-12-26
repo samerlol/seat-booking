@@ -103,3 +103,9 @@ Real mistakes the AI made on this project, how each was found, and the fix.
 - **What was wrong:** nginx was put in front of the page and the API. Next.js and the APIs all listened on port 3000 inside Docker. Docker gives the address of a removed container to a new one, and nginx can use an old address for a second or two. So after a rebuild, API calls could reach Next.js, and requests for the page could reach an API.
 - **How it was found:** The AI replaced the containers again and again while the proxy kept running, because mistakes 6 and 10 were about the same thing. It was found before the commit.
 - **Fix:** Inside Docker, the page now listens on port 3001. At an old address nobody answers on that port, so a request can fail for a moment but never reaches the wrong program.
+
+## 18. A new test failed for a reason it was not about
+
+- **What was wrong:** The test "a query that failed is not kept" made the seat map query fail by closing its database connection. After that, the connection pool can hand the dead connection to the next request, which then fails too. So the test sometimes blamed the shared seat map for something else.
+- **How it was found:** The test passed alone but failed in the full check. The AI repeated the same steps 150 times on the old code, without the shared map, and the next request often failed there too.
+- **Fix:** The test now only cancels the query and keeps the connection. The pool's behaviour is older than this change and stays as it is: a request can fail once after Postgres closes a connection.

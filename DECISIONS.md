@@ -190,6 +190,27 @@ The AI wrote the "Rejected" lists. For decisions 2 to 10 it wrote them after I h
 - **Trade-off:** Two 429 answers that the task doesn't mention.
 - **Source:** AI suggested, I accepted.
 
+## 18. The seat map is shared for half a second
+
+- **Question:** Every open page asks for the seat map every second, and each request read all seats of the event. How do we read them less often?
+- **Decision:** Each API keeps a copy of an event's seats for 0.5 seconds, and requests that arrive together wait for one query. The user's own seats are read after that and laid over the copy.
+- **Reason:** It needs no extra part and keeps the API as the task describes it, including `mine`.
+- **Rejected:**
+  - A copy in Redis: one more network call for each map, and it fails together with Redis.
+  - Remove `mine`, so that the map is the same for everyone: this changes the API.
+  - Clear the copy when a seat changes, for example when it becomes free: the change can happen in the other API or in a worker, so this needs messages between them. Waiting half a second is simpler and can't be forgotten anywhere.
+- **Trade-off:** A seat can look free, or taken, for up to 0.5 seconds after someone else changed it. Holding a seat never uses the copy, so the answer is still right.
+- **Source:** AI suggested, I accepted.
+
+## 19. The page gets the rule numbers from the API
+
+- **Question:** The page had its own copies of "6 seats" and "10 minutes". Where should it get them from?
+- **Decision:** From a new endpoint, `GET /rules`, which returns the seat limit and the hold time from `config/rules.ts`. It needs no `X-User-Id`, because the answer is the same for everyone.
+- **Reason:** Changing a rule is then one edit in one file. With copies, a forgotten one shows a wrong number.
+- **Rejected:** More fields in `GET /events/:id`. The numbers belong to the service and not to one event, and the answer of that endpoint must stay the same.
+- **Trade-off:** One more request when the page opens. An open page keeps the old numbers until it is loaded again.
+- **Source:** AI suggested, I accepted.
+
 ## Smaller choices
 
 The AI suggested these defaults and I accepted them.
