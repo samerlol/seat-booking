@@ -98,13 +98,15 @@ The AI wrote the "Rejected" lists. For decisions 2 to 10 it wrote them after I h
 ## 9. Redis is down (R8)
 
 - **Question:** The rate limit lives in Redis. Without it, do we refuse holds or allow them without a limit?
-- **Decision:** Allow holds without the limit and log an error. This goes in the README as a known limit.
-- **Reason:** Postgres still prevents double booking, and stopping all sales is worse than losing the limit for a while.
+- **Decision:** Allow holds, but each API then counts in its own memory and allows 20 per minute and user. It logs an error each time. This goes in the README as a known limit.
+- **Reason:** Postgres still prevents double booking, and stopping all sales is worse than a limit that is not exact for a while.
 - **Rejected:**
   - Refuse holds with a 503: a Redis failure would stop all sales.
   - Count in Postgres instead: a second rate limiter to build and explain.
+  - No limit at all. This was my first decision, but one user could then send any number of requests.
+- **Trade-off:** A user can send up to 40 hold requests per minute while Redis is down, and a restart forgets the count.
 - **Follows from this:** The Redis call needs a short timeout, so that a slow Redis can't block holds.
-- **Source:** Mine.
+- **Source:** Mine. The limit in memory came later: AI suggested, I accepted.
 
 ## 10. Arabic names in the X-User-Id header
 
@@ -146,7 +148,8 @@ The AI wrote the "Rejected" lists. For decisions 2 to 10 it wrote them after I h
 - **Rejected:**
   - Check the limit first: a repeated request could use up the limit, or get a 429 instead of its saved response.
   - Claim the key in its own transaction: a crash would leave a claimed key with no response.
-- **Source:** Mine.
+- **Added later:** A user over the limit gets the 429 before any transaction starts. Without a key there is no saved response, so the limit can come first. With a key, the API first looks at the limit without counting, and goes on only if the key has a saved response or was accepted within the last minute. The price is one more Redis call for each request with a key.
+- **Source:** Mine. The early 429: AI suggested, I accepted.
 
 ## 14. Database library
 
@@ -155,6 +158,90 @@ The AI wrote the "Rejected" lists. For decisions 2 to 10 it wrote them after I h
 - **Reason:** No specific reason.
 - **Rejected:** Kysely, which the AI proposed.
 - **Source:** Mine.
+
+## 15. The API's database user
+
+- **Question:** The API and the workers connected as the owner of the tables, a superuser. Should they have fewer rights?
+- **Decision:** Yes. They connect as `seats_app`, which can read and write rows but can't change tables. Migrations and tests keep the owner, `seats`. A migration creates `seats_app`, and the `migrate` container sets its password from `APP_DATABASE_PASSWORD`.
+- **Reason:** With a superuser, a bug or an attack through the API could drop the indexes that prevent double booking.
+- **Rejected:**
+  - A script that runs when Postgres starts for the first time. It never runs on an existing volume.
+  - A migration with the password in it. Production would get a password that everyone can read.
+- **Trade-off:** Two passwords instead of one, and `seats_app` can still change or delete every row. The passwords in `docker-compose.yml` are only for the local setup. Production takes both from a secret store.
+- **Source:** AI suggested, I accepted.
+
+## 16. How long may a request wait for the database?
+
+- **Question:** Ten requests for one stuck seat used every database connection of an API, and nobody else got an answer. When should a request give up?
+- **Decision:** After 5 s without a free connection, 3 s waiting for a lock, or 5 s in one statement. The API then answers 503 `SERVER_BUSY` with `Retry-After: 2`. This is not saved, so the same key works again. The workers have the same limits, migrations have none.
+- **Reason:** One stuck seat must not stop everyone else.
+- **Rejected:**
+  - Only limit the wait for a connection: the stuck requests would keep their connections.
+  - Refuse at once if a seat is locked: in T1, the losers need a 409.
+- **Trade-off:** One stuck seat can still slow an API down for a few seconds, and a very slow computer now shows errors.
+- **Source:** AI suggested, I accepted.
+
+## 17. Limits for joining a waitlist and confirming
+
+- **Question:** The task only limits hold requests. Should joining and confirming have a limit too?
+- **Decision:** Yes. 20 joins and 30 confirms per minute and user, each with its own count. Failed requests count, repeated answers don't.
+- **Reason:** Both use a database connection and take locks, so one user could keep them busy.
+- **Rejected:** Sharing the 10 hold requests. Too many hold requests could then stop someone from confirming their seats.
+- **Trade-off:** Two 429 answers that the task doesn't mention.
+- **Source:** AI suggested, I accepted.
+
+## 18. The seat map is shared for half a second
+
+- **Question:** Every open page asks for the seat map every second, and each request read all seats of the event. How do we read them less often?
+- **Decision:** Each API keeps a copy of an event's seats for 0.5 seconds, and requests that arrive together wait for one query. The user's own seats are read after that and laid over the copy.
+- **Reason:** It needs no extra part and keeps the API as the task describes it, including `mine`.
+- **Rejected:**
+  - A copy in Redis: one more network call for each map, and it fails together with Redis.
+  - Remove `mine`, so that the map is the same for everyone: this changes the API.
+  - Clear the copy when a seat changes, for example when it becomes free: the change can happen in the other API or in a worker, so this needs messages between them. Waiting half a second is simpler and can't be forgotten anywhere.
+- **Trade-off:** A seat can look free, or taken, for up to 0.5 seconds after someone else changed it. Holding a seat never uses the copy, so the answer is still right.
+- **Source:** AI suggested, I accepted.
+
+## 19. The page gets the rule numbers from the API
+
+- **Question:** The page had its own copies of "6 seats" and "10 minutes". Where should it get them from?
+- **Decision:** From a new endpoint, `GET /rules`, which returns the seat limit and the hold time from `config/rules.ts`. It needs no `X-User-Id`, because the answer is the same for everyone.
+- **Reason:** Changing a rule is then one edit in one file. With copies, a forgotten one shows a wrong number.
+- **Rejected:** More fields in `GET /events/:id`. The numbers belong to the service and not to one event, and the answer of that endpoint must stay the same.
+- **Trade-off:** One more request when the page opens. An open page keeps the old numbers until it is loaded again.
+- **Source:** AI suggested, I accepted.
+
+## 20. Who deletes old idempotency keys?
+
+- **Question:** A key is ignored after 24 hours, but the table kept every key forever. Who cleans it up?
+- **Decision:** The sweep in the workers. Each time, it deletes up to 1,000 keys that are more than 24 hours old, and skips a key that a request is using.
+- **Reason:** The sweep already runs in both workers and survives a crash, so there is nothing new to start or watch. Small deletes don't slow down requests.
+- **Rejected:** A daily job or a separate cleanup service. Each needs its own schedule and its own alert.
+- **Trade-off:** One more index to update for each saved key, and one more small query per second. Creating the index blocks writes to this table for a moment.
+- **Source:** AI suggested, I accepted.
+
+## 21. One stuck hold must not stop the sweep (R10)
+
+- **Question:** The sweep handled one item at a time. A locked row doesn't fail, it waits, so one stuck hold stopped both workers. How do the other items go on?
+- **Decision:** A sweep works on up to 5 items at once, in random order, and gives up on a lock after 3 s. If it found 100 overdue holds, the next sweep starts without a pause.
+- **Reason:** A stuck item then uses one of five places for 3 s, and the others go on. The 5 sweep items and the 5 jobs match a worker's 10 database connections. The order is random, because two workers with the same order would wait for each other.
+- **Rejected:**
+  - Still one at a time, only with the 3 s limit: a few stuck holds would still delay everyone else.
+  - One queue job for each item: the sweep would then depend on Redis, and it exists for the case that Redis loses work.
+- **Trade-off:** A worker can now use all its connections. If more than five items are stuck, the others wait for a place.
+- **Source:** AI suggested, I accepted.
+
+## 22. Many names from one network address
+
+- **Question:** There is no login, and 84 names are enough to hold all 500 seats. Limits per user don't stop that. Should there be a limit per network address?
+- **Decision:** Yes, as a setting that is off by default. `MAX_USERS_PER_ADDRESS` is the number of different names that one address can use within 10 minutes to hold seats or join a waitlist. A name that is already counted can always go on, and confirming is never limited. The value for production is 20.
+- **Reason:** With 20 names, hold requests from one address can keep at most 120 seats held at once. It is off by default, because the tests and the load script send every name from one address.
+- **Rejected:**
+  - A limit on requests per address: 84 requests are already enough to hold every seat.
+  - A limit on seats per address: it needs one more lock in every hold.
+  - Believing the address that the client sends: anyone could make one up. nginx sets it and replaces what the client sent.
+- **Trade-off:** An office or a mobile network can share one address, so real users can be refused. It doesn't replace a login: confirmed seats and offers from the waitlist are not counted.
+- **Source:** AI suggested, I accepted.
 
 ## Smaller choices
 
@@ -170,9 +257,11 @@ The AI suggested these defaults and I accepted them.
 | Leaving the waitlist | 204 if waiting or already left, 404 if not yours, 409 `ENTRY_NOT_WAITING` if already offered |
 | Cancelling an expired hold | 409 `HOLD_NOT_ACTIVE`, the only code the task lists that fits |
 | `X-User-Id` from curl | Raw Arabic also works and is the same user. A stray `%` is kept as typed |
+| Event id with a NUL character | 404. Postgres can't store such a text, so no event can have that id. Before, it caused a 500. `@EventId()` checks it in one place, so a new route must use it instead of `@Param`. Added in the refactoring |
+| Waitlist with many people | A worker reads the first 20 who fit, not everyone. If all 20 have just left, it reads the first 20 again. So it needs no remembered position, and nobody can be skipped. Added in the refactoring |
 | `/health` | Always 200, showing `up` or `down` for each service |
 | Page updates | Polls every second. Simple, and works with two API instances |
-| How the page reaches the API | Through the page's own address (`/api/...`), and Next.js passes it on. No CORS setup, and it works on any port. Costs one extra step per request. Added in phase 8 |
+| How the page reaches the API | Through the page's own address (`/api/...`). nginx answers there and sends API calls straight to an API and the rest to Next.js. No CORS setup, and it works on any port. Before, every call went through the one Next.js process. The price: nginx is the entrance for the page too, so the tests and the load script need the same `WEB_PORT` |
 | No answer from the API | The page gives up after 10 seconds, says so, and uses the same key if the user presses again. Added in phase 8 |
 | Countdown | Uses server time, so a wrong computer clock doesn't matter |
 | Arabic page | Uses the digits 0-9, to match the seat ids |

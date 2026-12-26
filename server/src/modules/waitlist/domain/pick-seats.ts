@@ -1,8 +1,4 @@
-export interface SeatPosition {
-  id: string;
-  row: number;
-  number: number;
-}
+import type { SeatPosition } from '../../events/domain/seat';
 
 /** Neighbours in one row if possible, otherwise the first seats of the section (R7). Expects at least `count` seats. */
 export function pickSeats(available: SeatPosition[], count: number): string[] {

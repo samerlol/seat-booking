@@ -27,13 +27,13 @@ I measured this with a 50,000-seat event on one 8-core computer that also ran th
 
 | Order | What breaks | Measured | Why |
 |---|---|---|---|
-| 1 | **Seat map** | 60 answers per second, 3.5 MB each | Every open page asks for the whole map every second. 200,000 pages need 200,000 answers per second |
-| 2 | **The rush of hold requests** | 3,800 per second for different seats, 1,600 for one seat | 200,000 requests would take about 50 seconds, and the page gives up after 10. Requests for a popular seat also wait while using one of only 20 database connections, which slows down everyone else |
-| 3 | **Waitlist** | 1,200 joins per second when empty, 320 with 30,000 people waiting | People join a section one at a time, and each place in line is counted again on every join and every `/me` |
+| 1 | **Seat map** | 180 answers per second, 3.5 MB each | Every open page asks for the whole map every second. 200,000 pages need 200,000 answers per second |
+| 2 | **The rush of hold requests** | 3,500 per second for different seats, 1,500 for one seat | 200,000 requests would take about a minute, and the page gives up after 10 seconds. Requests for a popular seat also wait while using one of only 20 database connections, which slows down everyone else. After 3 to 5 seconds they get a 503 |
+| 3 | **Waitlist** | 1,100 joins per second when empty, 380 with 30,000 people waiting. There, 150 to 800 of 2,000 joins at the same moment got a 503 | People join a section one at a time, and each place in line is counted again on every join and every `/me` |
 
 How I would fix them, in this order:
 
-1. **Seat map:** remove `mine` from it, because the page already knows the user's own seats from `/me`. Then the map is the same for everyone and can be cached for a second, for example in a CDN. After that, send only the changes, with server-sent events.
+1. **Seat map:** each API already reads it only about twice a second and shares it between all users. The next step is to remove `mine` from it, because the page already knows the user's own seats from `/me`. Then a CDN can send the same map to everyone. After that, send only the changes, with server-sent events.
 2. **Holds:** add a waiting room that lets people in only as fast as the database can serve them. Also look at the seat once without a lock, so a request for a seat that is already taken is refused before it has to wait.
 3. **Waitlist:** calculate places every few seconds instead of on every request, and show them as approximate.
 
@@ -48,7 +48,7 @@ More API servers alone would not help, because the first limit is the size of th
 | **A section waiting for its waitlist check for more than 10 seconds** | Released seats are not being offered or sold |
 | Share of 5xx answers, and slowest 5% of hold and confirm requests | What users notice first |
 | Requests waiting for a database connection, and time spent waiting for locks | The earliest sign of limit 2 above |
-| Redis down, or the log line that a request went on without the rate limit | R8 is not enforced during that time |
+| Redis down, or the log line that an API counts alone | A user can send up to 40 hold requests per minute during that time, not 10 (R8) |
 
 I would watch the share of 409s without an alert. Many of them are normal when a popular event opens.
 
@@ -58,4 +58,4 @@ BullMQ could have been the only thing that starts expiries and offers. It is sim
 
 So the queue only makes things fast. Each worker also looks in Postgres every second for expired holds and unfinished waitlist checks. A job that is lost, repeated or early does no harm, because the worker locks the row and checks its status before doing anything. That check is what makes each piece of work happen exactly once, not the queue.
 
-The cost is one small query per worker every second, and up to about a second of delay when a job is lost.
+The cost is three small queries per worker every second, and up to about a second of delay when a job is lost.
