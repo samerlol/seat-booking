@@ -1,6 +1,7 @@
-import { Controller, Get, Inject, Param } from '@nestjs/common';
+import { Controller, Get, Inject } from '@nestjs/common';
 import { eventNotFound } from '../../../common/domain-error';
 import { UserId } from '../../../common/http/current-user.decorator';
+import { EventId } from '../../../common/http/event-id.decorator';
 import { Database } from '../../../infrastructure/database/database';
 import { EventRepository, type EventDetails } from '../infrastructure/event.repository';
 import { SeatRepository } from '../infrastructure/seat.repository';
@@ -16,14 +17,14 @@ export class EventsController {
   ) {}
 
   @Get()
-  async event(@UserId() _userId: string, @Param('eventId') eventId: string): Promise<EventDetails> {
+  async event(@UserId() _userId: string, @EventId() eventId: string): Promise<EventDetails> {
     const event = await this.events.findDetails(this.db, eventId);
     if (!event) throw eventNotFound();
     return event;
   }
 
   @Get('seats')
-  async seatMap(@UserId() userId: string, @Param('eventId') eventId: string): Promise<SeatOnMap[]> {
+  async seatMap(@UserId() userId: string, @EventId() eventId: string): Promise<SeatOnMap[]> {
     const seats = await this.seats.findSeatMap(this.db, eventId, userId);
     if (seats.length === 0) throw eventNotFound();
     return seats;

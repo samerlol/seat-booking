@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, HttpCode, Inject, Param, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { UserId } from '../../../common/http/current-user.decorator';
+import { EventId } from '../../../common/http/event-id.decorator';
 import { jsonAnswer } from '../../../common/http/error-answer';
 import type { Answer } from '../../idempotency/application/idempotency.service';
 import { IdempotencyKey } from '../../idempotency/presentation/idempotency-key.decorator';
@@ -20,7 +21,7 @@ export class HoldsController {
   async create(
     @UserId() userId: string,
     @IdempotencyKey() key: string | undefined,
-    @Param('eventId') eventId: string,
+    @EventId() eventId: string,
     @Body() body: unknown,
     @Res() response: Response,
   ): Promise<void> {
