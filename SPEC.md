@@ -60,7 +60,7 @@ stateDiagram-v2
 
 - The locks give the right answer (a clean 409). The constraints are the safety net: if the code has a bug, Postgres refuses the write.
 - `needs_check` means "seats were released here and the waitlist has not been fully served yet".
-- The numbers (10 minutes, 6 seats, 10 requests, 60 seconds, 24 hours) live in one file, `rules.ts`, not in constraints. Changing a rule then needs no migration.
+- The numbers (10 minutes, 6 seats, 10 requests, 60 seconds, 24 hours) live in one file, `server/src/config/rules.ts`, not in constraints. Changing a rule then needs no migration.
 - TypeORM runs with `synchronize: false`. Migrations are written by hand in SQL and run by a separate `migrate` container. The transactions below also use SQL, so that the lock order is visible.
 
 ## 3. Transactions

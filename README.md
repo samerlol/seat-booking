@@ -95,6 +95,15 @@ Where to find each rule in `server/src`:
 | R9: idempotency | `modules/idempotency/` |
 | R10: jobs, and the check for missed work | `worker/job.processor.ts`, `worker/sweep.ts`, `infrastructure/queue/` |
 
+**How the server code is organised:** each feature has its own folder in `server/src/modules/`, with up to four layers:
+
+- `presentation/`: controllers. They only translate HTTP.
+- `application/`: use cases. Each one opens one transaction and decides the order of the steps.
+- `domain/`: rules and types in plain TypeScript, without a database or HTTP.
+- `infrastructure/`: repositories with the SQL. They get the transaction and never open one. A name like `lockSeatsForUpdate` says that it locks.
+
+A module only has the layers it needs. The workers are in `server/src/worker/`, above the modules. ESLint checks which layer and which module may use which (`server/eslint.config.mjs`), and a mistake stops `npm test`.
+
 **Live updates:** the page asks for the seat map and the user's own data every second. I chose polling because it is simple, works with two API instances without extra parts, and recovers by itself after a lost connection. Other people's changes showed up in under a second when I measured it. The cost is many requests, and that is the first thing that would break at a larger size (see DESIGN.md).
 
 ## Assumptions
