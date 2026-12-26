@@ -94,7 +94,7 @@ Input: a hold whose sections, row and seats are already locked.
 1. If there is a key, it must have 1 to 255 characters, otherwise 400. (Postgres can't index very long values, so without a limit a huge key would cause a 500.) Claim it in one statement: insert it, or take it over if the saved one is more than 24 hours old (`ON CONFLICT DO UPDATE ... WHERE` it is old). An identical request that arrives now waits here. If the claim returns nothing, a saved response exists:
    - Same request: return the saved response. Nothing else happens.
    - Different request: check the rate limit, then answer 422.
-2. With a key: check and count the rate limit here, after a saved response had its chance (D13). It is in Redis, with a 250 ms timeout. Over the limit: roll back and answer 429. Redis fails: log an error and count in the memory of this API instead, up to 20 per minute and user (D9).
+2. With a key: check and count the rate limit here, after a saved response had its chance (D13). It is in Redis, with a 250 ms timeout. Over the limit: roll back and answer 429. Redis fails: log an error and count in the memory of this API instead, up to 20 per minute and user (D9). Joining and confirming keep their normal limits then, but also for each API alone.
 3. Invalid body: 400.
 4. Lock the seats. A seat id that doesn't exist: 400. Then check, in this order: the user has an active hold: 409 `ACTIVE_HOLD_EXISTS`. Any seat isn't `free`: 409 `SEAT_UNAVAILABLE`.
 5. Insert the hold with `ON CONFLICT DO NOTHING` on the R2 index. No row inserted means the same user won with other seats at the same moment: 409 `ACTIVE_HOLD_EXISTS`. `created_at` and `expires_at` come from one reading of the clock, exactly 10 minutes apart.
@@ -104,7 +104,7 @@ Input: a hold whose sections, row and seats are already locked.
 
 ### Confirm
 
-1. Claim the key, as above. There is no rate limit.
+1. Check the rate limit and claim the key, as above. Confirming has its own count, 30 per minute and user, so too many hold requests can't stop someone from confirming their seats.
 2. Lock the hold. Missing or someone else's: 404. `confirmed` or `cancelled`: `HOLD_NOT_ACTIVE`. `expired`: `HOLD_EXPIRED`.
 3. Lock the seats, then read the clock. Overdue: `HOLD_EXPIRED`.
 4. Set the hold to `confirmed` and the seats to `booked`, insert the booking, save the response, commit.
@@ -116,7 +116,7 @@ Input: a hold whose sections, row and seats are already locked.
 
 ### Join and leave the waitlist
 
-- **Join:** lock the section, insert the entry with `ON CONFLICT DO NOTHING` (no row: `ALREADY_ON_WAITLIST`), count the position. The section lock makes people join one at a time. Without it, two people could be told the same position, and `seq` might not follow the order of the commits.
+- **Join:** check the rate limit, with its own count of 20 per minute and user. Then lock the section, insert the entry with `ON CONFLICT DO NOTHING` (no row: `ALREADY_ON_WAITLIST`), count the position. The section lock makes people join one at a time. Without it, two people could be told the same position, and `seq` might not follow the order of the commits.
 - **Leave:** one `UPDATE ... WHERE status = 'waiting'`. If an offer got there first, answer `ENTRY_NOT_WAITING`.
 
 ### Check the waitlist (worker)

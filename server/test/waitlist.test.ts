@@ -365,8 +365,9 @@ describe('races with the waitlist', () => {
       ),
     );
     // Every section has the same 12 people in a different order.
+    const waiter = uniqueId('waiter');
     for (const [i, section] of sections.entries()) {
-      for (let n = 0; n < 12; n++) await join(eventId, `waiter-${(n * 5 + i) % 12}`, section, 1 + (n % 3));
+      for (let n = 0; n < 12; n++) await join(eventId, `${waiter}-${(n * 5 + i) % 12}`, section, 1 + (n % 3));
     }
     await Promise.all(holds.map(({ user, holdId }, i) => cancel(holdId, user, i % 2 === 0 ? API_1 : API_2)));
     await waitUntilServed(db, eventId);

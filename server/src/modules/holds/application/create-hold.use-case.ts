@@ -9,6 +9,7 @@ import { RateLimiter } from '../../rate-limiting/application/rate-limiter';
 import { activeHoldExists, seatUnavailable } from '../domain/hold.errors';
 import { readSeatIds } from '../domain/seat-selection';
 import { HoldRepository } from '../infrastructure/hold.repository';
+import { EarlyLimit } from './early-limit';
 import { ExpireHoldUseCase } from './expire-hold.use-case';
 
 export interface CreateHoldRequest {
@@ -30,6 +31,7 @@ interface NewHold {
 export class CreateHoldUseCase {
   constructor(
     @Inject(Database) private readonly db: Database,
+    @Inject(EarlyLimit) private readonly earlyLimit: EarlyLimit,
     @Inject(ExpireHoldUseCase) private readonly expireHold: ExpireHoldUseCase,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
     @Inject(RateLimiter) private readonly rateLimiter: RateLimiter,
@@ -41,8 +43,7 @@ export class CreateHoldUseCase {
 
   async execute(request: CreateHoldRequest, toAnswer: ToAnswer): Promise<Answer> {
     const { eventId, userId, key, body } = request;
-    await this.checkLimitEarly(userId, key);
-
+    await this.earlyLimit.check('hold', userId, key);
     // The user's last hold may be over without any worker having noticed yet.
     await this.expireHold.executeForUser(eventId, userId);
 
@@ -53,22 +54,12 @@ export class CreateHoldUseCase {
         key,
         request: ['hold', eventId, body],
         toAnswer,
-        checkLimit: key === undefined ? undefined : () => this.rateLimiter.countHoldRequest(userId, key),
+        countRequest: () => this.rateLimiter.count('hold', userId, key),
         run: async () => (newHold = await this.holdSeats(tx, request)),
       }),
     );
     if (newHold) this.jobs.expireHoldLater(newHold.holdId);
     return answer;
-  }
-
-  /**
-   * Before anything else, so that a refused request never opens a transaction. With a key a saved answer comes
-   * before the limit (D13). So this only looks: the request is counted later, after its key was claimed.
-   */
-  private async checkLimitEarly(userId: string, key: string | undefined): Promise<void> {
-    if (key === undefined) return this.rateLimiter.countHoldRequest(userId);
-    const refusal = await this.rateLimiter.peekHoldRequest(userId, key);
-    if (refusal && !(await this.idempotency.hasSavedAnswer(this.db, userId, key))) throw refusal;
   }
 
   /**

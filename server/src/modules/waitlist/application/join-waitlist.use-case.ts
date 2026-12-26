@@ -3,6 +3,7 @@ import { eventNotFound, invalidRequest } from '../../../common/domain-error';
 import { Database } from '../../../infrastructure/database/database';
 import { EventRepository } from '../../events/infrastructure/event.repository';
 import { SectionRepository } from '../../events/infrastructure/section.repository';
+import { RateLimiter } from '../../rate-limiting/application/rate-limiter';
 import { readWaitlistRequest } from '../domain/waitlist-request';
 import { alreadyOnWaitlist } from '../domain/waitlist.errors';
 import { WaitlistRepository } from '../infrastructure/waitlist.repository';
@@ -19,12 +20,14 @@ export interface JoinedWaitlist {
 export class JoinWaitlistUseCase {
   constructor(
     @Inject(Database) private readonly db: Database,
+    @Inject(RateLimiter) private readonly rateLimiter: RateLimiter,
     @Inject(EventRepository) private readonly events: EventRepository,
     @Inject(SectionRepository) private readonly sections: SectionRepository,
     @Inject(WaitlistRepository) private readonly waitlist: WaitlistRepository,
   ) {}
 
-  execute(eventId: string, userId: string, body: unknown): Promise<JoinedWaitlist> {
+  async execute(eventId: string, userId: string, body: unknown): Promise<JoinedWaitlist> {
+    await this.rateLimiter.count('join', userId);
     return this.db.transaction(async (tx) => {
       const request = readWaitlistRequest(body);
       const { section, count } = request;

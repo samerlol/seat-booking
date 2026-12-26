@@ -3,9 +3,11 @@ import { Database, type Tx } from '../../../infrastructure/database/database';
 import { bySeatNumber } from '../../events/domain/seat';
 import { SeatRepository } from '../../events/infrastructure/seat.repository';
 import { IdempotencyService, type Answer, type ToAnswer } from '../../idempotency/application/idempotency.service';
+import { RateLimiter } from '../../rate-limiting/application/rate-limiter';
 import { checkCanConfirm } from '../domain/hold';
 import { BookingRepository } from '../infrastructure/booking.repository';
 import { HoldRepository } from '../infrastructure/hold.repository';
+import { EarlyLimit } from './early-limit';
 
 export interface ConfirmHoldRequest {
   holdId: string;
@@ -20,19 +22,23 @@ export interface ConfirmHoldRequest {
 export class ConfirmHoldUseCase {
   constructor(
     @Inject(Database) private readonly db: Database,
+    @Inject(EarlyLimit) private readonly earlyLimit: EarlyLimit,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
+    @Inject(RateLimiter) private readonly rateLimiter: RateLimiter,
     @Inject(HoldRepository) private readonly holds: HoldRepository,
     @Inject(SeatRepository) private readonly seats: SeatRepository,
     @Inject(BookingRepository) private readonly bookings: BookingRepository,
   ) {}
 
-  execute({ holdId, userId, key, body }: ConfirmHoldRequest, toAnswer: ToAnswer): Promise<Answer> {
+  async execute({ holdId, userId, key, body }: ConfirmHoldRequest, toAnswer: ToAnswer): Promise<Answer> {
+    await this.earlyLimit.check('confirm', userId, key);
     return this.db.transaction((tx) =>
       this.idempotency.answerOnce(tx, {
         userId,
         key,
         request: ['confirm', holdId, body],
         toAnswer,
+        countRequest: () => this.rateLimiter.count('confirm', userId, key),
         run: () => this.book(tx, holdId, userId),
       }),
     );

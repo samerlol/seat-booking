@@ -112,7 +112,7 @@ A module only has the layers it needs. The workers are in `server/src/worker/`, 
 The most important ones. The rest, with reasons, are in [DECISIONS.md](DECISIONS.md).
 
 - **T4:** a user can only have one active hold, so ten requests can't all get a 201. "Accepted" means "not 429": one 201, nine 409s and five 429s.
-- **Rate limit:** it covers the last 60 seconds, not a fixed minute. Requests that fail with 400, 409 or 422 count. A 429 and a repeated answer for the same key don't.
+- **Rate limit:** it covers the last 60 seconds, not a fixed minute. Requests that fail with 400, 409 or 422 count. A 429 and a repeated answer for the same key don't. Joining a waitlist (20 per minute) and confirming (30 per minute) have limits of their own, counted in the same way.
 - **Cancelled seats:** if someone is waiting for that section, the seats stay held for a moment until a worker has checked the waitlist. Otherwise they are free at once.
 - **Waitlist and holds:** someone who already has an active hold is skipped, but keeps their place.
 - **Free seats:** joining a waitlist while seats are free is allowed. The page says that the user can hold them directly.
@@ -124,7 +124,7 @@ The most important ones. The rest, with reasons, are in [DECISIONS.md](DECISIONS
 ## Known limits
 
 - **Redis down:** holds still work, but each API then counts alone and allows 20 requests per minute, so a user can send up to 40. The API logs an error each time. Postgres still prevents double booking.
-- **Slow Redis:** each hold request waits up to 250 ms, or twice that with an `Idempotency-Key`, and is then counted by its API alone.
+- **Slow Redis:** each request to hold, join or confirm waits up to 250 ms, or twice that with an `Idempotency-Key`, and is then counted by its API alone.
 - **Large groups** can wait a long time on the waitlist, because R7 lets smaller groups behind them go first.
 - **One slow result I can't explain:** in a few load runs, the 95th percentile was between 1.5 and 3 seconds instead of about 0.5. There were no double bookings in those runs. I couldn't reproduce it by repeating the same steps or by keeping the processor or the disk busy.
 
