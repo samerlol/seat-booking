@@ -1,5 +1,5 @@
-import { setTimeout as pause } from 'node:timers/promises';
 import type { Pool } from 'pg';
+import { waitUntil } from './wait';
 
 /**
  * Makes requests overlap for certain. The test takes a lock that the requests need, waits until
@@ -20,19 +20,19 @@ export async function closeGate(db: Pool, sql: string, values: unknown[]) {
   };
 }
 
-/** Waits until each named service has at least this many transactions blocked on a lock. */
+/**
+ * Waits until services have at least this many transactions blocked on a lock.
+ * A name also matches as a beginning: 'worker' counts worker-1 and worker-2 together.
+ */
 export async function waitUntilBlocked(db: Pool, expected: Record<string, number>): Promise<void> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
+  await waitUntil(`blocked transactions ${JSON.stringify(expected)}`, async () => {
     const { rows } = await db.query(
-      `SELECT application_name AS name, count(*)::int AS blocked
-       FROM pg_stat_activity WHERE wait_event_type = 'Lock' GROUP BY application_name`,
+      `SELECT application_name AS name FROM pg_stat_activity WHERE wait_event_type = 'Lock'`,
     );
-    const blocked = Object.fromEntries(rows.map((row) => [row.name, row.blocked]));
-    if (Object.entries(expected).every(([name, count]) => (blocked[name] ?? 0) >= count)) return;
-    if (Date.now() > deadline) {
-      throw new Error(`Expected blocked: ${JSON.stringify(expected)}, but got: ${JSON.stringify(blocked)}`);
-    }
-    await pause(5); // between two looks at the condition
-  }
+    const blocked = rows.map((row) => row.name as string);
+    const done = Object.entries(expected).every(
+      ([name, count]) => blocked.filter((service) => service.startsWith(name)).length >= count,
+    );
+    return { done, saw: blocked };
+  });
 }
