@@ -21,6 +21,11 @@ describe('the settings of each program', () => {
     expect(readLoadConfig(ALL)).toEqual({ databaseUrl: ALL.DATABASE_URL, apiUrl: ALL.API_URL });
   });
 
+  test('the password for seats_app is optional, but not empty', () => {
+    expect(readMigrateConfig({ ...ALL, APP_DATABASE_PASSWORD: 'secret' }).appPassword).toBe('secret');
+    expect(() => readMigrateConfig({ ...ALL, APP_DATABASE_PASSWORD: '' })).toThrow('The setting APP_DATABASE_PASSWORD is missing');
+  });
+
   test('the port is 3000 if nothing else is set', () => {
     expect(readApiConfig({ ...ALL, PORT: undefined }).port).toBe(3000);
   });

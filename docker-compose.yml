@@ -9,7 +9,7 @@ x-server: &server
   restart: on-failure
 
 x-server-env: &server-env
-  DATABASE_URL: postgres://seats:seats@postgres:5432/seats
+  DATABASE_URL: postgres://seats_app:seats_app@postgres:5432/seats # can't change tables
   REDIS_URL: redis://redis:6379
 
 services:
@@ -38,12 +38,13 @@ services:
       timeout: 3s
       retries: 60
 
-  # Creates the tables and the seed event, then exits.
+  # Creates the tables, the database user seats_app and the seed event, then exits.
   migrate:
     <<: *server
     command: ["node", "dist/main.migrate.js"]
     environment:
-      <<: *server-env
+      DATABASE_URL: &owner-url postgres://seats:seats@postgres:5432/seats
+      APP_DATABASE_PASSWORD: seats_app
     depends_on:
       postgres: { condition: service_healthy }
 
@@ -122,6 +123,7 @@ services:
     init: true
     environment:
       <<: *server-env
+      DATABASE_URL: *owner-url
     depends_on:
       proxy: { condition: service_healthy }
       worker-1: { condition: service_started }
