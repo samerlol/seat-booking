@@ -115,3 +115,9 @@ Real mistakes the AI made on this project, how each was found, and the fix.
 - **What was wrong:** SPEC.md said that if one item fails, the sweep goes on to the next one. The code did that for errors. But a locked row doesn't fail, it only waits, and the sweep handled one item at a time. So one stuck hold stopped the sweep in both workers. No test had a stuck item, so none of them noticed.
 - **How it was found:** While planning the refactoring, the AI tried it on a temporary copy of the app. Another hold was still active 5 seconds after its expiry.
 - **Fix:** The sweep now gives up on a lock after 3 seconds and works on five items at once. A new test locks one hold and expects another one to end within 3 seconds.
+
+## 20. The seat map was sometimes very slow for a new event
+
+- **What was wrong:** The seat map query joined the seats with their holds. Postgres has no statistics yet for an event that was just created, so it expected one seat instead of 500. It then sometimes read all holds of the event again for each seat, which took up to 104 ms per request. The load script creates a new event each time, so some runs were much slower than others. The AI had only tried a busy processor and a busy disk, and wrote in the README that it couldn't explain the slow runs.
+- **How it was found:** At the end of the refactoring, the old and the new version were measured side by side. The old one sometimes needed three times as much processor time in Postgres. The AI then logged the plans of slow queries in a copy of the old version. The slow rounds had 46 to 517 slow seat map queries, and the fast rounds had none.
+- **Fix:** The shared seat map, made for another reason, reads only the seats and has no join. In 45 load runs of the new version, the 95th percentile was never above 432 ms. The query for a user's own seats had a small form of the same problem, and now reads the user's holds only once.

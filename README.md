@@ -62,12 +62,12 @@ Without npm: `docker compose run --rm --build load`. It creates its own event, s
 ```
 1000 users want 1 to 4 of 500 seats, all at the same moment ...
 
-Seats booked                                414
+Seats booked                                390
 Double bookings (from the database)           0
-Failed requests, out of 2227                773
-  SEAT_UNAVAILABLE                          773
-95th percentile response time            476 ms
-Total run time                            0.7 s
+Failed requests, out of 2215                785
+  SEAT_UNAVAILABLE                          785
+95th percentile response time            454 ms
+Total run time                            0.6 s
 ```
 
 - `SEAT_UNAVAILABLE` means that someone else was faster. That is normal here, because all 1,000 users start at the same moment.
@@ -92,9 +92,10 @@ Where to find each rule in `server/src`:
 | R1, R2, R3: holding seats | `modules/holds/application/create-hold.use-case.ts`, `modules/holds/infrastructure/hold.repository.ts` |
 | R4, R5, R6: confirm, cancel, expire | `confirm-hold`, `cancel-hold` and `expire-hold.use-case.ts` in `modules/holds/application/`, `modules/holds/domain/hold.ts` |
 | R7: waitlist and offers | `modules/waitlist/application/serve-waitlist.use-case.ts`, `modules/waitlist/domain/pick-seats.ts` |
-| R8: rate limit | `modules/rate-limiting/` |
+| R8: rate limit | `modules/rate-limiting/`, `modules/holds/application/early-limit.ts` |
 | R9: idempotency | `modules/idempotency/` |
 | R10: jobs, and the check for missed work | `worker/job.processor.ts`, `worker/sweep.ts`, `infrastructure/queue/` |
+| The seat map | `modules/events/application/seat-map.service.ts` |
 
 **How the server code is organised:** each feature has its own folder in `server/src/modules/`, with up to four layers:
 
@@ -105,7 +106,7 @@ Where to find each rule in `server/src`:
 
 A module only has the layers it needs. The workers are in `server/src/worker/`, above the modules. ESLint checks which layer and which module may use which (`server/eslint.config.mjs`), and a mistake stops `npm test`.
 
-**Live updates:** the page asks for the seat map and the user's own data every second. I chose polling because it is simple, works with two API instances without extra parts, and recovers by itself after a lost connection. Other people's changes showed up in under a second when I measured it. The cost is many requests, and that is the first thing that would break at a larger size (see DESIGN.md).
+**Live updates:** the page asks for the seat map and the user's own data every second. I chose polling because it is simple, works with two API instances without extra parts, and recovers by itself after a lost connection. Other people's changes showed up after at most 1.2 seconds in 64 measurements. The cost is many requests, and that is the first thing that would break at a larger size (see DESIGN.md).
 
 ## Assumptions
 
@@ -128,8 +129,9 @@ The most important ones. The rest, with reasons, are in [DECISIONS.md](DECISIONS
 - **Redis down:** holds still work, but each API then counts alone and allows 20 requests per minute, so a user can send up to 40. The API logs an error each time. Postgres still prevents double booking.
 - **Slow Redis:** each request to hold, join or confirm waits up to 250 ms, or twice that with an `Idempotency-Key`, and is then counted by its API alone. With `MAX_USERS_PER_ADDRESS`, holding and joining can wait 250 ms more.
 - **`MAX_USERS_PER_ADDRESS`** also refuses real users if more than 20 of them share one address, as in an office or a mobile network. It doesn't replace a login.
+- **A very popular seat:** requests for it wait for each other. If one has to wait for more than 3 seconds, it gets a 503 `SERVER_BUSY` with `Retry-After: 2`. Nothing is saved then, so the same `Idempotency-Key` works again.
+- **A seat can look free** for up to 0.5 seconds after someone else took it, because each API reads the seat map only about twice a second. A user's own changes show at once, and holding a seat always checks the real state.
 - **Large groups** can wait a long time on the waitlist, because R7 lets smaller groups behind them go first.
-- **One slow result I can't explain:** in a few load runs, the 95th percentile was between 1.5 and 3 seconds instead of about 0.5. There were no double bookings in those runs. I couldn't reproduce it by repeating the same steps or by keeping the processor or the disk busy.
 
 ## What I skipped, and why
 
@@ -146,7 +148,7 @@ The most important ones. The rest, with reasons, are in [DECISIONS.md](DECISIONS
 
 ## Where the AI was wrong
 
-I used Claude Code for this project. [AI_MISTAKES.md](AI_MISTAKES.md) has all 19 mistakes. The most useful ones:
+I used Claude Code for this project. [AI_MISTAKES.md](AI_MISTAKES.md) has all 20 mistakes. The most useful ones:
 
 - **It checked before locking.** The first draft of the spec looked for the user's active hold and only then locked the seats. Two requests from one user could then give the wrong error. Found by reviewing the draft, then confirmed with two database sessions.
 - **A test that could not fail.** The first test for overdue holds passed even without the code it was meant to check. Found by removing that code in a copy of the project and running the test again.

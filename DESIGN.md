@@ -27,9 +27,9 @@ I measured this with a 50,000-seat event on one 8-core computer that also ran th
 
 | Order | What breaks | Measured | Why |
 |---|---|---|---|
-| 1 | **Seat map** | 60 answers per second, 3.5 MB each | Every open page asks for the whole map every second. 200,000 pages need 200,000 answers per second |
-| 2 | **The rush of hold requests** | 3,800 per second for different seats, 1,600 for one seat | 200,000 requests would take about 50 seconds, and the page gives up after 10. Requests for a popular seat also wait while using one of only 20 database connections, which slows down everyone else |
-| 3 | **Waitlist** | 1,200 joins per second when empty, 320 with 30,000 people waiting | People join a section one at a time, and each place in line is counted again on every join and every `/me` |
+| 1 | **Seat map** | 180 answers per second, 3.5 MB each | Every open page asks for the whole map every second. 200,000 pages need 200,000 answers per second |
+| 2 | **The rush of hold requests** | 3,500 per second for different seats, 1,500 for one seat | 200,000 requests would take about a minute, and the page gives up after 10 seconds. Requests for a popular seat also wait while using one of only 20 database connections, which slows down everyone else. After 3 to 5 seconds they get a 503 |
+| 3 | **Waitlist** | 1,100 joins per second when empty, 380 with 30,000 people waiting. There, 150 to 800 of 2,000 joins at the same moment got a 503 | People join a section one at a time, and each place in line is counted again on every join and every `/me` |
 
 How I would fix them, in this order:
 
