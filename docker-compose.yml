@@ -1,0 +1,56 @@
+name: seat-booking
+
+x-server: &server
+  build:
+    context: ./server
+    target: runtime
+  image: seat-booking-server
+  init: true
+  restart: on-failure
+
+x-server-env: &server-env
+  DATABASE_URL: postgres://seats:seats@postgres:5432/seats
+  REDIS_URL: redis://redis:6379
+
+services:
+  # Postgres and Redis publish no ports, so they can't clash with others on this computer.
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: seats
+      POSTGRES_PASSWORD: seats
+      POSTGRES_DB: seats
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP on purpose: during its first start, Postgres runs a temporary
+      # server on the local socket only, and would look ready too early.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "seats"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  # Not started by "docker compose up". Run it with "npm test".
+  test:
+    build:
+      context: ./server
+      target: test
+    image: seat-booking-test
+    profiles: ["test"]
+    init: true
+    environment:
+      <<: *server-env
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+volumes:
+  postgres-data:

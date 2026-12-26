@@ -1,0 +1,8 @@
+{
+  "name": "seat-booking",
+  "private": true,
+  "description": "Shortcuts only. Everything runs in Docker, so there is nothing to install here.",
+  "scripts": {
+    "test": "docker compose run --rm --build test"
+  }
+}
