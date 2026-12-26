@@ -13,6 +13,8 @@ let eventId: string;
 let sara: string;
 let ali: string;
 let huda: string;
+let omar: string;
+let lina: string;
 
 beforeAll(() => {
   db = connect();
@@ -20,7 +22,7 @@ beforeAll(() => {
 afterAll(() => db.end());
 beforeEach(async () => {
   eventId = await newEvent(db);
-  [sara, ali, huda] = [uniqueId('sara'), uniqueId('ali'), uniqueId('huda')];
+  [sara, ali, huda, omar, lina] = ['sara', 'ali', 'huda', 'omar', 'lina'].map(uniqueId) as [string, string, string, string, string];
 });
 afterEach(async () => {
   expect(await findProblems(db, eventId)).toEqual([]);
@@ -98,10 +100,10 @@ describe('DELETE /waitlist/:entryId', () => {
 
 describe('released seats', () => {
   test('go to the first person waiting, as a new 10-minute hold', async () => {
-    const holdId = await holdSeats('omar', ['B-4-7']);
+    const holdId = await holdSeats(omar, ['B-4-7']);
     const { entryId } = (await join(eventId, sara, 'B', 1)).body;
     await sellOut(eventId, 'B', ['B-4-7']);
-    await cancel(holdId, 'omar');
+    await cancel(holdId, omar);
     await waitUntilServed(db, eventId);
 
     const { activeHold, waitlist } = await me(sara);
@@ -126,54 +128,54 @@ describe('released seats', () => {
   });
 
   test('serve several people, in order, until nobody fits (decision 11)', async () => {
-    const holdId = await holdSeats('omar', ['B-4-7', 'B-4-8']);
+    const holdId = await holdSeats(omar, ['B-4-7', 'B-4-8']);
     await sellOut(eventId, 'B', ['B-4-7', 'B-4-8', 'B-9-1']); // B-9-1 stays free
     await join(eventId, sara, 'B', 2);
     await join(eventId, ali, 'B', 1);
     await join(eventId, huda, 'B', 1);
-    await cancel(holdId, 'omar');
+    await cancel(holdId, omar);
     await waitUntilServed(db, eventId);
     expect(await offers(db, eventId)).toEqual({ [sara]: ['B-4-7', 'B-4-8'], [ali]: ['B-9-1'] });
     expect((await me(huda)).waitlist).toMatchObject([{ status: 'waiting', position: 1, offer: null }]);
   });
 
   test('pass over someone who needs more seats than there are', async () => {
-    const holdId = await holdSeats('omar', ['B-4-7', 'B-4-8']);
+    const holdId = await holdSeats(omar, ['B-4-7', 'B-4-8']);
     await sellOut(eventId, 'B', ['B-4-7', 'B-4-8']);
     await join(eventId, sara, 'B', 3);
     await join(eventId, ali, 'B', 2);
-    await cancel(holdId, 'omar');
+    await cancel(holdId, omar);
     await waitUntilServed(db, eventId);
     expect(await offers(db, eventId)).toEqual({ [ali]: ['B-4-7', 'B-4-8'] });
     expect((await me(sara)).waitlist).toMatchObject([{ status: 'waiting', position: 1 }]);
   });
 
   test('pass over someone with an active hold, who keeps their place (decision 2)', async () => {
-    const holdId = await holdSeats('omar', ['B-4-7']);
+    const holdId = await holdSeats(omar, ['B-4-7']);
     await holdSeats(sara, ['C-1-1']);
     await join(eventId, sara, 'B', 1);
     await join(eventId, ali, 'B', 1);
-    await cancel(holdId, 'omar');
+    await cancel(holdId, omar);
     await waitUntilServed(db, eventId);
     expect(Object.keys(await offers(db, eventId))).toEqual([ali]);
     expect((await me(sara)).waitlist).toMatchObject([{ status: 'waiting', position: 1 }]);
   });
 
   test('go back on sale when nobody fits', async () => {
-    const holdId = await holdSeats('omar', ['B-4-7']);
+    const holdId = await holdSeats(omar, ['B-4-7']);
     await sellOut(eventId, 'B', ['B-4-7']);
     await join(eventId, sara, 'B', 2);
-    await cancel(holdId, 'omar');
+    await cancel(holdId, omar);
     await waitUntilServed(db, eventId);
     expect(await seatStatus(eventId, 'B-4-7')).toBe('free');
   });
 
   test('of an expired offer go to the next person, and the page can say that the offer expired (decision 12)', async () => {
-    const holdId = await holdSeats('omar', ['B-4-7']);
+    const holdId = await holdSeats(omar, ['B-4-7']);
     await sellOut(eventId, 'B', ['B-4-7']);
     await join(eventId, sara, 'B', 1);
     await join(eventId, ali, 'B', 1);
-    await cancel(holdId, 'omar');
+    await cancel(holdId, omar);
     await waitUntilServed(db, eventId);
     const offer = (await me(sara)).activeHold;
     await db.query(MOVE_EXPIRY, [offer.holdId, 0]);
@@ -221,7 +223,7 @@ describe('when the waitlist is checked', () => {
   });
 
   test('until then nobody else can take the seat, and an overdue hold does not cost a place in the queue', async () => {
-    const holdId = await holdSeats('omar', ['B-4-7']);
+    const holdId = await holdSeats(omar, ['B-4-7']);
     const overdue = await holdSeats(sara, ['E-1-1']);
     await sellOut(eventId, 'B', ['B-4-7']);
     await join(eventId, sara, 'B', 1);
@@ -232,9 +234,9 @@ describe('when the waitlist is checked', () => {
     try {
       await db.query(MOVE_EXPIRY, [overdue, 0]);
       await waitUntilBlocked(db, { worker: 1 });
-      await cancel(holdId, 'omar');
+      await cancel(holdId, omar);
       expect(await seatStatus(eventId, 'B-4-7')).toBe('held');
-      const jump = await hold(eventId, 'lina', ['B-4-7']);
+      const jump = await hold(eventId, lina, ['B-4-7']);
       expect(jump.body.error).toMatchObject({ code: 'SEAT_UNAVAILABLE', unavailable: ['B-4-7'] });
     } finally {
       await gate.open();
@@ -246,12 +248,12 @@ describe('when the waitlist is checked', () => {
 
 describe('races with the waitlist', () => {
   test('someone who joins just before a release gets the offer', async () => {
-    const holdId = await holdSeats('omar', ['B-4-7']);
+    const holdId = await holdSeats(omar, ['B-4-7']);
     const gate = await closeGate(db, `SELECT 1 FROM sections WHERE event_id = $1 AND section = 'B' FOR UPDATE`, [eventId]);
     try {
       const joining = join(eventId, sara, 'B', 1, API_1);
       await waitUntilBlocked(db, { 'api-1': 1 });
-      const cancelling = cancel(holdId, 'omar', API_2);
+      const cancelling = cancel(holdId, omar, API_2);
       await waitUntilBlocked(db, { 'api-1': 1, 'api-2': 1 });
       await gate.open();
       expect((await joining).status).toBe(201);
@@ -264,7 +266,7 @@ describe('races with the waitlist', () => {
   });
 
   test.each(['leaving', 'offer'])('leaving and getting an offer at the same moment, the %s comes first', async (first) => {
-    const holdId = await holdSeats('omar', ['B-4-7']);
+    const holdId = await holdSeats(omar, ['B-4-7']);
     await sellOut(eventId, 'B', ['B-4-7']);
     const { entryId } = (await join(eventId, sara, 'B', 1)).body;
     await join(eventId, ali, 'B', 1);
@@ -275,7 +277,7 @@ describe('races with the waitlist', () => {
         leaving = leave(entryId, sara);
         await waitUntilBlocked(db, { api: 1 });
       }
-      await cancel(holdId, 'omar');
+      await cancel(holdId, omar);
       await waitUntilBlocked(db, { worker: 1 });
       if (first === 'offer') {
         leaving = leave(entryId, sara);
@@ -296,8 +298,8 @@ describe('races with the waitlist', () => {
   });
 
   test('a release that arrives while a worker decides that nobody fits is not lost', async () => {
-    const first = await holdSeats('omar', ['B-4-7']);
-    const second = await holdSeats('lina', ['B-4-8']);
+    const first = await holdSeats(omar, ['B-4-7']);
+    const second = await holdSeats(lina, ['B-4-8']);
     await sellOut(eventId, 'B', ['B-4-7', 'B-4-8']);
     const { entryId } = (await join(eventId, sara, 'B', 1)).body;
     await join(eventId, ali, 'B', 2);
@@ -306,11 +308,11 @@ describe('races with the waitlist', () => {
     const gate = await closeGate(db, `UPDATE waitlist_entries SET status = 'cancelled' WHERE id = $1`, [entryId]);
     let cancelling;
     try {
-      await cancel(first, 'omar');
+      await cancel(first, omar);
       await waitUntilBlocked(db, { worker: 1 });
       // The worker only knows about B-4-7, which is not enough for Ali. Now B-4-8 is released too.
       // That must wait for the worker. If it does not, we go on anyway and Ali gets no offer below.
-      cancelling = cancel(second, 'lina');
+      cancelling = cancel(second, lina);
       await Promise.race([cancelling, waitUntilBlocked(db, { worker: 1, api: 1 })]);
     } finally {
       await gate.open();
@@ -331,17 +333,17 @@ describe('races with the waitlist', () => {
   });
 
   test('a cancel does not deadlock with a worker that is still locking the free seats', async () => {
-    const holdId = await holdSeats('omar', ['B-4-7']);
+    const holdId = await holdSeats(omar, ['B-4-7']);
     await join(eventId, sara, 'B', 1);
     // Workers lock the free seats in id order, so this stops them at the very first one.
     const gate = await closeGate(db, `SELECT 1 FROM seats WHERE event_id = $1 AND id = 'B-1-1' FOR UPDATE`, [eventId]);
     let cancelling;
     try {
-      await cancel(holdId, 'omar');
+      await cancel(holdId, omar);
       await waitUntilBlocked(db, { worker: 1 });
       // The worker saw B-9-9 as free and still has to lock it. Meanwhile Lina takes it and cancels.
-      const second = await holdSeats('lina', ['B-9-9']);
-      cancelling = cancel(second, 'lina');
+      const second = await holdSeats(lina, ['B-9-9']);
+      cancelling = cancel(second, lina);
       await waitUntilBlocked(db, { worker: 1, api: 1 });
     } finally {
       await gate.open();
@@ -357,7 +359,7 @@ describe('races with the waitlist', () => {
     const holds = await Promise.all(
       sections.flatMap((section) =>
         [1, 2, 3, 4].map(async (row) => {
-          const user = `owner-${section}-${row}`;
+          const user = uniqueId(`owner-${section}-${row}`);
           return { user, holdId: await holdSeats(user, [1, 2, 3].map((n) => `${section}-${row}-${n}`)) };
         }),
       ),

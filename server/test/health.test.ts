@@ -1,6 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process';
-import { once } from 'node:events';
-import { openLink } from './support/breakable-link';
+import { openOwnApi, type OwnApi } from './support/own-api';
 
 async function health(baseUrl: string) {
   const response = await fetch(`${baseUrl}/health`, { signal: AbortSignal.timeout(5_000) });
@@ -22,62 +20,33 @@ describe('GET /health through the proxy', () => {
 });
 
 describe('an API with its own links to Postgres and Redis', () => {
-  const url = 'http://127.0.0.1:4100';
-  let api: ChildProcess;
-  let postgres: Awaited<ReturnType<typeof openLink>>;
-  let redis: Awaited<ReturnType<typeof openLink>>;
-
-  async function open(redisDelay = 0) {
-    postgres = await openLink('postgres', 5432);
-    redis = await openLink('redis', 6379, redisDelay);
-  }
-
-  async function startApi() {
-    api = spawn('node', ['dist/api.js'], {
-      env: {
-        ...process.env,
-        PORT: '4100',
-        INSTANCE: 'api-test',
-        DATABASE_URL: `postgres://seats:seats@127.0.0.1:${postgres.port}/seats`,
-        REDIS_URL: `redis://127.0.0.1:${redis.port}`,
-      },
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
-    for await (const line of api.stdout!) if (String(line).includes('API ready')) break;
-  }
-
-  afterEach(async () => {
-    if (api.exitCode === null && api.signalCode === null) {
-      api.kill();
-      await once(api, 'exit');
-    }
-    await Promise.all([postgres.cut(), redis.cut()]);
-  });
+  let own: OwnApi;
+  afterEach(() => own.close());
 
   test('is only ready once Redis is connected, even when that is slow', async () => {
-    await open(100); // slow, but under the 250 ms after which a Redis command counts as failed
-    await startApi();
-    expect(await health(url)).toMatchObject({ status: 200, body: { database: 'up', redis: 'up' } });
+    own = await openOwnApi(100); // slow, but under the 250 ms after which a Redis command counts as failed
+    await own.start();
+    expect(await health(own.url)).toMatchObject({ status: 200, body: { database: 'up', redis: 'up' } });
   });
 
   test('starts without Redis', async () => {
-    await open();
-    await redis.cut();
-    await startApi();
-    expect(await health(url)).toMatchObject({ status: 200, body: { database: 'up', redis: 'down' } });
+    own = await openOwnApi();
+    await own.redis.cut();
+    await own.start();
+    expect(await health(own.url)).toMatchObject({ status: 200, body: { database: 'up', redis: 'down' } });
   });
 
   test('stays up when Redis goes down', async () => {
-    await open();
-    await startApi();
-    await redis.cut();
-    expect(await health(url)).toMatchObject({ status: 200, body: { database: 'up', redis: 'down' } });
+    own = await openOwnApi();
+    await own.start();
+    await own.redis.cut();
+    expect(await health(own.url)).toMatchObject({ status: 200, body: { database: 'up', redis: 'down' } });
   });
 
   test('stays up when Postgres goes down', async () => {
-    await open();
-    await startApi();
-    await postgres.cut();
-    expect(await health(url)).toMatchObject({ status: 200, body: { database: 'down', redis: 'up' } });
+    own = await openOwnApi();
+    await own.start();
+    await own.postgres.cut();
+    expect(await health(own.url)).toMatchObject({ status: 200, body: { database: 'down', redis: 'up' } });
   });
 });

@@ -10,6 +10,7 @@ describe('T3: a worker crashes while it gives released seats to the waitlist', (
   let db: Pool;
   let eventId: string;
   let holdId: string;
+  let omar: string;
   let entries: Record<'sara' | 'ali' | 'huda', { user: string; entryId: string }>;
 
   beforeAll(() => {
@@ -20,7 +21,8 @@ describe('T3: a worker crashes while it gives released seats to the waitlist', (
   // A sold-out section where Omar holds the last 2 seats, and 3 people wait for 1 seat each.
   beforeEach(async () => {
     eventId = await newEvent(db);
-    holdId = (await hold(eventId, 'omar', ['B-10-9', 'B-10-10'])).body.holdId;
+    omar = uniqueId('omar');
+    holdId = (await hold(eventId, omar, ['B-10-9', 'B-10-10'])).body.holdId;
     await sellOut(eventId, 'B', ['B-10-9', 'B-10-10']);
     entries = {} as typeof entries;
     for (const name of ['sara', 'ali', 'huda'] as const) {
@@ -60,7 +62,7 @@ describe('T3: a worker crashes while it gives released seats to the waitlist', (
     // Workers can still read the waitlist and insert the offer's hold, but not mark the entry as offered.
     const gate = await closeGate(db, `LOCK TABLE waitlist_entries IN SHARE MODE`, []);
     try {
-      await cancel(holdId, 'omar');
+      await cancel(holdId, omar);
       for (let crash = 0; crash < 3; crash++) await crashWorkerDuring('UPDATE waitlist_entries');
       expect(await offers(db, eventId)).toEqual({}); // nothing is left of the three attempts
       expect(await seatStatus(eventId, 'B-10-9')).toBe('held'); // and the seats did not go on sale
@@ -73,7 +75,7 @@ describe('T3: a worker crashes while it gives released seats to the waitlist', (
   test('between the first offer and the second', async () => {
     const gate = await closeGate(db, `SELECT 1 FROM waitlist_entries WHERE id = $1 FOR UPDATE`, [entries.ali.entryId]);
     try {
-      await cancel(holdId, 'omar');
+      await cancel(holdId, omar);
       await crashWorkerDuring('SELECT 1 FROM waitlist_entries');
       expect(Object.keys(await offers(db, eventId))).toEqual([entries.sara.user]); // the first offer is safe
     } finally {

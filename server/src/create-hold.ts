@@ -1,6 +1,8 @@
+import type Redis from 'ioredis';
 import type { DataSource } from 'typeorm';
 import { ApiError, eventNotFound, invalidRequest } from './errors';
 import { insertHold, takeSeats } from './insert-hold';
+import { checkRateLimit } from './rate-limit';
 import { MAX_SEATS_PER_HOLD } from './rules';
 
 export interface Hold {
@@ -14,8 +16,15 @@ export interface Hold {
  * Holds all the seats or none of them (R3). The order of the steps matters:
  * lock the seats, then check, then write. Every check comes before the first write.
  */
-export function createHold(db: DataSource, eventId: string, userId: string, body: unknown): Promise<Hold> {
+export function createHold(
+  db: DataSource,
+  redis: Redis,
+  eventId: string,
+  userId: string,
+  body: unknown,
+): Promise<Hold> {
   return db.transaction(async (tx) => {
+    await checkRateLimit(redis, userId); // before the other checks, because requests that fail count too
     const seatIds = readSeatIds(body);
 
     // 1. Lock. Requests for the same seat now wait here, one behind the other.

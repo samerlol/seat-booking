@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import { PROXY, send } from './api';
+import { uniqueId } from './db';
 import { confirm, hold } from './holds';
 import { waitUntil } from './wait';
 
@@ -14,9 +15,10 @@ export async function sellOut(eventId: string, section: string, keep: string[]):
   const toSell = seats.filter((seat) => !keep.includes(seat));
   const buyers = Array.from({ length: Math.ceil(toSell.length / 6) }, (_, i) => toSell.slice(i * 6, i * 6 + 6));
   const replies = await Promise.all(
-    buyers.map(async (seatIds, i) => {
-      const { body } = await hold(eventId, `buyer-${section}-${i}`, seatIds);
-      return confirm(body.holdId, `buyer-${section}-${i}`);
+    buyers.map(async (seatIds) => {
+      const buyer = uniqueId('buyer');
+      const { body } = await hold(eventId, buyer, seatIds);
+      return confirm(body.holdId, buyer);
     }),
   );
   if (replies.some((reply) => reply.status !== 200)) throw new Error('Could not sell out the section');

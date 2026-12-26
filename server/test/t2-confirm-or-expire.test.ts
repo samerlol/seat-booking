@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import { EXPIRE_HOLD, QUEUE } from '../src/queue';
 import { API_1, API_2 } from './support/api';
 import { findProblems } from './support/consistency';
-import { connect, newEvent } from './support/db';
+import { connect, newEvent, uniqueId } from './support/db';
 import { waitUntilBlocked } from './support/gate';
 import { confirm, hold, MOVE_EXPIRY, waitUntilEnded } from './support/holds';
 
@@ -30,7 +30,7 @@ describe('T2: a confirm and an expiry at the same moment', () => {
     const wins = { confirm: 0, expiry: 0 };
 
     for (let run = 0; run < RUNS; run++) {
-      const user = `user-${run}`;
+      const user = uniqueId('user');
       const seatId = `A-${Math.floor(run / 10) + 1}-${(run % 10) + 1}`;
       const { holdId } = (await hold(eventId, user, [seatId])).body;
       const opening = openingTime(run);

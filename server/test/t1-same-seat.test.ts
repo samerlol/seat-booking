@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import { API_1, API_2, send } from './support/api';
 import { findProblems } from './support/consistency';
-import { connect, newEvent } from './support/db';
+import { connect, newEvent, uniqueId } from './support/db';
 import { closeGate, waitUntilBlocked } from './support/gate';
 
 describe('T1: 200 users want the same seat at the same moment', () => {
@@ -17,7 +17,7 @@ describe('T1: 200 users want the same seat at the same moment', () => {
     try {
       const requests = Array.from({ length: 200 }, (_, i) =>
         send('POST', `${i % 2 === 0 ? API_1 : API_2}/events/${eventId}/holds`, {
-          user: `user-${i}`,
+          user: uniqueId('user'),
           body: { seatIds: ['B-4-7'] },
         }),
       );
