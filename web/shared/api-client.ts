@@ -7,7 +7,7 @@ export type Answer<T> =
 
 const TIMEOUT_MS = 10_000; // otherwise one lost answer would stop the updates for good
 
-/** Sends one request as this user. Next.js passes /api/... on to the API (see next.config.ts). */
+/** Sends one request as this user. nginx sends /api/... to the API (see proxy/default.conf). */
 export async function call<T>(
   user: string,
   method: string,
