@@ -1,4 +1,5 @@
 import type { DataSourceOptions } from 'typeorm';
+import { CreateSchema1798243200000 } from './migrations/1798243200000-create-schema';
 
 /** `applicationName` shows up in pg_stat_activity, so we can see who holds or waits for a lock. */
 export function databaseOptions(applicationName: string): DataSourceOptions {
@@ -7,7 +8,7 @@ export function databaseOptions(applicationName: string): DataSourceOptions {
     url: process.env.DATABASE_URL,
     synchronize: false, // tables only change through migrations
     migrationsRun: false, // migrations only run in the "migrate" container
-    migrations: [],
+    migrations: [CreateSchema1798243200000],
     poolSize: 10,
     extra: {
       application_name: applicationName,

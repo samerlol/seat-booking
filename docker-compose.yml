@@ -38,6 +38,15 @@ services:
       timeout: 3s
       retries: 60
 
+  # Creates the tables and the seed event, then exits.
+  migrate:
+    <<: *server
+    command: ["node", "dist/migrate.js"]
+    environment:
+      <<: *server-env
+    depends_on:
+      postgres: { condition: service_healthy }
+
   # Not started by "docker compose up". Run it with "npm test".
   test:
     build:
@@ -49,7 +58,7 @@ services:
     environment:
       <<: *server-env
     depends_on:
-      postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
 
 volumes:
