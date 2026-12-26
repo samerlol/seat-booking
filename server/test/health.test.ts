@@ -21,15 +21,18 @@ describe('GET /health through the proxy', () => {
   });
 });
 
-describe('GET /health when a service goes down', () => {
+describe('an API with its own links to Postgres and Redis', () => {
   const url = 'http://127.0.0.1:4100';
   let api: ChildProcess;
   let postgres: Awaited<ReturnType<typeof openLink>>;
   let redis: Awaited<ReturnType<typeof openLink>>;
 
-  beforeEach(async () => {
+  async function open(redisDelay = 0) {
     postgres = await openLink('postgres', 5432);
-    redis = await openLink('redis', 6379);
+    redis = await openLink('redis', 6379, redisDelay);
+  }
+
+  async function startApi() {
     api = spawn('node', ['dist/api.js'], {
       env: {
         ...process.env,
@@ -41,8 +44,7 @@ describe('GET /health when a service goes down', () => {
       stdio: ['ignore', 'pipe', 'ignore'],
     });
     for await (const line of api.stdout!) if (String(line).includes('API ready')) break;
-    expect(await health(url)).toMatchObject({ status: 200, body: { database: 'up', redis: 'up' } });
-  });
+  }
 
   afterEach(async () => {
     if (api.exitCode === null && api.signalCode === null) {
@@ -52,12 +54,29 @@ describe('GET /health when a service goes down', () => {
     await Promise.all([postgres.cut(), redis.cut()]);
   });
 
-  test('Redis down: still 200, and only Redis is down', async () => {
+  test('is only ready once Redis is connected, even when that is slow', async () => {
+    await open(300);
+    await startApi();
+    expect(await health(url)).toMatchObject({ status: 200, body: { database: 'up', redis: 'up' } });
+  });
+
+  test('starts without Redis', async () => {
+    await open();
+    await redis.cut();
+    await startApi();
+    expect(await health(url)).toMatchObject({ status: 200, body: { database: 'up', redis: 'down' } });
+  });
+
+  test('stays up when Redis goes down', async () => {
+    await open();
+    await startApi();
     await redis.cut();
     expect(await health(url)).toMatchObject({ status: 200, body: { database: 'up', redis: 'down' } });
   });
 
-  test('Postgres down: still 200, and only the database is down', async () => {
+  test('stays up when Postgres goes down', async () => {
+    await open();
+    await startApi();
     await postgres.cut();
     expect(await health(url)).toMatchObject({ status: 200, body: { database: 'down', redis: 'up' } });
   });

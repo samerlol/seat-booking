@@ -1,9 +1,14 @@
 import { createServer, connect, type AddressInfo, type Socket } from 'node:net';
+import { setTimeout as pause } from 'node:timers/promises';
 
-/** A network link to a real service that a test can cut, to act out that service going down. */
-export async function openLink(host: string, port: number) {
+/**
+ * A network link to a real service that a test can cut, to act out that service going down.
+ * `delay` makes connecting take longer, in milliseconds.
+ */
+export async function openLink(host: string, port: number, delay = 0) {
   const sockets = new Set<Socket>();
-  const server = createServer((client) => {
+  const server = createServer(async (client) => {
+    if (delay > 0) await pause(delay);
     const upstream = connect(port, host);
     for (const [from, to] of [
       [client, upstream],
