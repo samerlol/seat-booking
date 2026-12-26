@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "build:tools": "tsc -p tsconfig.tools.json",
     "typecheck": "tsc --noEmit",
     "test": "jest --runInBand"
   },

@@ -1,4 +1,4 @@
-import type { Db } from './modules/events/infrastructure/create-event';
+import type { Db } from '../../src/modules/events/infrastructure/create-event';
 
 /** 95% of the values are this small or smaller. */
 export function percentile95(values: number[]): number {
