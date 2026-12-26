@@ -1,10 +1,13 @@
-import { Body, Controller, Delete, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, HttpCode, Inject, Param, Post, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import type Redis from 'ioredis';
 import { DataSource } from 'typeorm';
 import { REDIS } from './connections.module';
-import { createHold } from './create-hold';
+import { createHold, type Hold } from './create-hold';
 import { cancelHold, confirmHold, expireOverdueHold } from './end-hold';
+import { answerOnce, IdempotencyKey, type Answer } from './idempotency';
 import { Jobs } from './jobs';
+import { checkRateLimit } from './rate-limit';
 import { UserId } from './user-id';
 
 @Controller()
@@ -16,18 +19,45 @@ export class HoldsController {
   ) {}
 
   @Post('events/:eventId/holds')
-  async create(@UserId() userId: string, @Param('eventId') eventId: string, @Body() body: unknown) {
+  async create(
+    @UserId() userId: string,
+    @IdempotencyKey() key: string | undefined,
+    @Param('eventId') eventId: string,
+    @Body() body: unknown,
+    @Res() response: Response,
+  ): Promise<void> {
     // The user's last hold may be over without any worker having noticed yet.
     this.jobs.serveWaitlistSoon(await expireOverdueHold(this.db, eventId, userId));
-    const hold = await createHold(this.db, this.redis, eventId, userId, body);
-    this.jobs.expireHoldLater(hold.holdId);
-    return hold;
+
+    let newHold: Hold | undefined; // stays empty when a saved answer is given again
+    const answer = await answerOnce(this.db, {
+      userId,
+      key,
+      request: ['hold', eventId, body],
+      successStatus: 201,
+      checkLimit: () => checkRateLimit(this.redis, userId),
+      run: async (tx) => (newHold = await createHold(tx, eventId, userId, body)),
+    });
+    if (newHold) this.jobs.expireHoldLater(newHold.holdId);
+    send(response, answer);
   }
 
   @Post('holds/:holdId/confirm')
-  @HttpCode(200)
-  confirm(@UserId() userId: string, @Param('holdId') holdId: string) {
-    return confirmHold(this.db, holdId, userId);
+  async confirm(
+    @UserId() userId: string,
+    @IdempotencyKey() key: string | undefined,
+    @Param('holdId') holdId: string,
+    @Body() body: unknown,
+    @Res() response: Response,
+  ): Promise<void> {
+    const answer = await answerOnce(this.db, {
+      userId,
+      key,
+      request: ['confirm', holdId, body],
+      successStatus: 200,
+      run: (tx) => confirmHold(tx, holdId, userId),
+    });
+    send(response, answer);
   }
 
   @Delete('holds/:holdId')
@@ -35,4 +65,8 @@ export class HoldsController {
   async cancel(@UserId() userId: string, @Param('holdId') holdId: string): Promise<void> {
     this.jobs.serveWaitlistSoon(await cancelHold(this.db, holdId, userId));
   }
+}
+
+function send(response: Response, answer: Answer): void {
+  response.status(answer.status).type('json').send(answer.body);
 }

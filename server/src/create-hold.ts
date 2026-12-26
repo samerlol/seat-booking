@@ -1,8 +1,6 @@
-import type Redis from 'ioredis';
-import type { DataSource } from 'typeorm';
+import type { EntityManager } from 'typeorm';
 import { ApiError, eventNotFound, invalidRequest } from './errors';
 import { insertHold, takeSeats } from './insert-hold';
-import { checkRateLimit } from './rate-limit';
 import { MAX_SEATS_PER_HOLD } from './rules';
 
 export interface Hold {
@@ -14,48 +12,40 @@ export interface Hold {
 
 /**
  * Holds all the seats or none of them (R3). The order of the steps matters:
- * lock the seats, then check, then write. Every check comes before the first write.
+ * lock the seats, then check, then write. Every check must come before the first write, because a refusal
+ * is saved under the Idempotency-Key and committed.
  */
-export function createHold(
-  db: DataSource,
-  redis: Redis,
-  eventId: string,
-  userId: string,
-  body: unknown,
-): Promise<Hold> {
-  return db.transaction(async (tx) => {
-    await checkRateLimit(redis, userId); // before the other checks, because requests that fail count too
-    const seatIds = readSeatIds(body);
+export async function createHold(tx: EntityManager, eventId: string, userId: string, body: unknown): Promise<Hold> {
+  const seatIds = readSeatIds(body);
 
-    // 1. Lock. Requests for the same seat now wait here, one behind the other.
-    //    ORDER BY makes everyone lock in the same order, so two requests can't block each other.
-    const seats: { id: string; status: string }[] = await tx.query(
-      `SELECT id, status FROM seats WHERE event_id = $1 AND id = ANY($2) ORDER BY id FOR UPDATE`,
-      [eventId, seatIds],
-    );
-    if (seats.length < seatIds.length) {
-      const event = await tx.query(`SELECT 1 FROM events WHERE id = $1`, [eventId]);
-      if (event.length === 0) throw eventNotFound();
-      const known = new Set(seats.map((seat) => seat.id));
-      throw invalidRequest(`Unknown seats: ${seatIds.filter((id) => !known.has(id)).join(', ')}`);
-    }
+  // 1. Lock. Requests for the same seat now wait here, one behind the other.
+  //    ORDER BY makes everyone lock in the same order, so two requests can't block each other.
+  const seats: { id: string; status: string }[] = await tx.query(
+    `SELECT id, status FROM seats WHERE event_id = $1 AND id = ANY($2) ORDER BY id FOR UPDATE`,
+    [eventId, seatIds],
+  );
+  if (seats.length < seatIds.length) {
+    const event = await tx.query(`SELECT 1 FROM events WHERE id = $1`, [eventId]);
+    if (event.length === 0) throw eventNotFound();
+    const known = new Set(seats.map((seat) => seat.id));
+    throw invalidRequest(`Unknown seats: ${seatIds.filter((id) => !known.has(id)).join(', ')}`);
+  }
 
-    // 2. Check. This must come after the lock. The same user may have taken these seats while we waited.
-    const activeHold = await tx.query(
-      `SELECT 1 FROM holds WHERE event_id = $1 AND user_id = $2 AND status = 'active'`,
-      [eventId, userId],
-    );
-    if (activeHold.length > 0) throw activeHoldExists();
-    const unavailable = seats.filter((seat) => seat.status !== 'free').map((seat) => seat.id);
-    if (unavailable.length > 0) throw seatUnavailable(unavailable);
+  // 2. Check. This must come after the lock. The same user may have taken these seats while we waited.
+  const activeHold = await tx.query(
+    `SELECT 1 FROM holds WHERE event_id = $1 AND user_id = $2 AND status = 'active'`,
+    [eventId, userId],
+  );
+  if (activeHold.length > 0) throw activeHoldExists();
+  const unavailable = seats.filter((seat) => seat.status !== 'free').map((seat) => seat.id);
+  if (unavailable.length > 0) throw seatUnavailable(unavailable);
 
-    // 3. Write. insertHold returns nothing if the same user got other seats at this moment (R2).
-    const hold = await insertHold(tx, eventId, userId);
-    if (!hold) throw activeHoldExists();
-    await takeSeats(tx, hold.id, eventId, seatIds);
+  // 3. Write. insertHold returns nothing if the same user got other seats at this moment (R2).
+  const hold = await insertHold(tx, eventId, userId);
+  if (!hold) throw activeHoldExists();
+  await takeSeats(tx, hold.id, eventId, seatIds);
 
-    return { holdId: hold.id, seatIds, status: 'active', expiresAt: hold.expires_at };
-  });
+  return { holdId: hold.id, seatIds, status: 'active', expiresAt: hold.expires_at };
 }
 
 function readSeatIds(body: unknown): string[] {

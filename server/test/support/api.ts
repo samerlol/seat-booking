@@ -5,6 +5,8 @@ export const PROXY = 'http://proxy:8080';
 export interface Reply {
   status: number;
   body: any;
+  /** The body exactly as it was sent. */
+  text: string;
   headers: Headers;
 }
 
@@ -23,5 +25,5 @@ export async function send(
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   });
   const text = await response.text();
-  return { status: response.status, body: text ? JSON.parse(text) : undefined, headers: response.headers };
+  return { status: response.status, body: text ? JSON.parse(text) : undefined, text, headers: response.headers };
 }

@@ -23,21 +23,20 @@ interface LockedHold {
   seatIds: string[];
 }
 
-export function confirmHold(db: DataSource, holdId: string, userId: string) {
-  return db.transaction(async (tx) => {
-    const hold = await lockHold(tx, holdId);
-    if (!hold || hold.userId !== userId) throw holdNotFound();
-    if (hold.status === 'expired' || (hold.status === 'active' && hold.overdue)) throw holdExpired();
-    if (hold.status !== 'active') throw holdNotActive();
+/** Runs in the caller's transaction. Every check comes before the first write, as in createHold. */
+export async function confirmHold(tx: EntityManager, holdId: string, userId: string) {
+  const hold = await lockHold(tx, holdId);
+  if (!hold || hold.userId !== userId) throw holdNotFound();
+  if (hold.status === 'expired' || (hold.status === 'active' && hold.overdue)) throw holdExpired();
+  if (hold.status !== 'active') throw holdNotActive();
 
-    await tx.query(`UPDATE holds SET status = 'confirmed' WHERE id = $1`, [hold.id]);
-    await tx.query(`UPDATE seats SET status = 'booked' WHERE event_id = $1 AND id = ANY($2)`, [
-      hold.eventId,
-      hold.seatIds,
-    ]);
-    const [booking] = await tx.query(`INSERT INTO bookings (hold_id) VALUES ($1) RETURNING id`, [hold.id]);
-    return { bookingId: booking.id as string, seatIds: hold.seatIds.sort(bySeatNumber) };
-  });
+  await tx.query(`UPDATE holds SET status = 'confirmed' WHERE id = $1`, [hold.id]);
+  await tx.query(`UPDATE seats SET status = 'booked' WHERE event_id = $1 AND id = ANY($2)`, [
+    hold.eventId,
+    hold.seatIds,
+  ]);
+  const [booking] = await tx.query(`INSERT INTO bookings (hold_id) VALUES ($1) RETURNING id`, [hold.id]);
+  return { bookingId: booking.id as string, seatIds: hold.seatIds.sort(bySeatNumber) };
 }
 
 export function cancelHold(db: DataSource, holdId: string, userId: string): Promise<Section[]> {
