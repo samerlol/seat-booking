@@ -1,0 +1,180 @@
+# Decisions
+
+Where the task was unclear, or where two rules pulled against each other, and what I decided.
+
+How to read the "Source" line:
+
+- **AI suggested, I accepted**: the AI recommended this option and I agreed.
+- **Mine**: the AI pointed out the problem. I decided before it recommended anything.
+
+The AI wrote the "Rejected" lists. For decisions 2 to 10 it wrote them after I had decided.
+"Follows from this" lists consequences the AI worked out from my decision.
+
+## 1. Who gets a cancelled seat first? (R6 with R7)
+
+- **Question:** R6 says cancelled seats are released at once. R7 says the waitlist gets them first, but a worker does that slightly later. Who can take the seat in between?
+- **Decision:** If someone is waiting for that section, the seat stays held until the waitlist is checked. If nobody is waiting, it becomes free right away.
+- **Reason:** People in the queue are treated fairly, and nobody waits for no reason.
+- **Rejected:**
+  - Free immediately, always: anyone watching the seat map can jump the queue.
+  - Always wait for a worker: every cancelled seat stays held for a moment, even with no queue.
+- **Follows from this:** Seats need an internal `releasing` status, shown to users as `held`. The cancelled hold itself ends at once in every case.
+- **Source:** AI suggested, I accepted.
+
+## 2. The next person on the waitlist already has an active hold (R2 with R7)
+
+- **Question:** An offer is a hold, and R2 allows one active hold per user. What happens to their turn?
+- **Decision:** Skip that person for now. They stay waiting and keep their place. The seats go to the next person who fits.
+- **Reason:** It keeps R2 true, and seats don't sit unused.
+- **Rejected:**
+  - Allow two active holds: breaks R2.
+  - Keep the seats for them until their hold ends: seats could sit unused for 10 minutes.
+  - Cancel their current hold: they lose seats they chose themselves.
+- **Follows from this:** With decision 3, a skipped person is considered again at the next release in that section, not when their own hold ends.
+- **Source:** Mine.
+
+## 3. Joining the waitlist while enough seats are already free (R7)
+
+- **Question:** R7 only checks the waitlist when seats are released. What happens to someone who joins while seats are free?
+- **Decision:** Accept them as waiting, and consider them the next time seats are released in that section. The page tells them they can hold the free seats directly.
+- **Reason:** R7 only talks about released seats, and they can still hold the free seats directly.
+- **Rejected:**
+  - Make an offer as soon as they join: goes further than R7 asks.
+  - Refuse the join: needs an error code that is not in the API, and the free seats could be gone a moment later.
+- **Source:** Mine.
+
+## 4. The time between a hold's expiry and a worker noticing it (R4 with R7)
+
+- **Question:** The 10 minutes have passed but no worker has processed the hold yet. What do users see?
+- **Decision:** The hold ends at its expiry time, not when a worker notices. `/me` shows no active hold, confirm fails with `HOLD_EXPIRED`, and the user can make a new hold. The seat map shows the seats as held until they are released.
+- **Reason:** Nobody jumps the waitlist.
+- **Rejected:**
+  - The hold lasts until a worker processes it: a confirm could succeed after 10 minutes, which breaks R4 and R5.
+  - Show the seats as free at the expiry time: anyone could take them before the waitlist is checked.
+- **Follows from this:** When a user with an overdue hold asks for a new one, the API must expire the old hold itself. The API and a worker may both try, and only one may succeed.
+- **Source:** Mine.
+
+## 5. What "accepted" means in T4 (R2 with T4)
+
+- **Question:** T4 says exactly 10 of 15 requests are accepted, but R2 allows one active hold, so ten 201s are impossible.
+- **Decision:** "Accepted" means not 429. One request gets 201, nine get `ACTIVE_HOLD_EXISTS` and five get 429. The limit uses a sliding 60-second window.
+- **Reason:** R2 allows one active hold, so ten 201s are impossible. A sliding window means nobody can get more than ten through by sending requests around a reset.
+- **Rejected:**
+  - A counter that resets every minute: 15 requests on both sides of a reset could all pass, which breaks R8 and makes T4 fail at random.
+  - Cancel between requests in T4 so that all ten get 201: tests more than the rate limit.
+- **Source:** Mine.
+
+## 6. Repeated requests and the rate limit (R9 with R8)
+
+- **Question:** Does a replayed request use up the limit? Which responses are saved under a key?
+- **Decision:** A replayed request doesn't use up the limit. Failed requests do count. A 429 or a 5xx is never saved under a key.
+- **Reason:** A replay does no new work, so it shouldn't use up the limit. Failed requests count because R8 limits requests, not successful holds. A 429 is temporary, so saving it would block a valid retry.
+- **Rejected:**
+  - Count replays: a client that retries safely could be blocked for it.
+  - Save the 429: a client that waits and retries with the same key would get 429 for 24 hours.
+- **Follows from this:** When two identical requests arrive together, the second must wait for the first before the limit is checked. Otherwise it could use up a place or get a 429 instead of the replay. Decision 13 settles how.
+- **Source:** Mine.
+
+## 7. Replaying a 409 (R9 with R3)
+
+- **Question:** Is a 409 also replayed for 24 hours, even after the seats become free?
+- **Decision:** Yes. The page creates a new key for each new attempt, and reuses a key only when retrying the same request.
+- **Reason:** R9 says the same key returns the first response.
+- **Rejected:** Save only successful responses: the same key could then give two different answers.
+- **Source:** Mine.
+
+## 8. A crash between the database commit and queueing the job (R10)
+
+- **Question:** If the API crashes after the commit but before the job is queued, the job is lost. How does the work still happen?
+- **Decision:** Use both. BullMQ makes things fast, and each worker also checks Postgres every second for missed work.
+- **Reason:** Postgres is the truth, so a lost or repeated job does no harm.
+- **Rejected:**
+  - BullMQ alone: a lost job means seats that are never released.
+  - Checking Postgres alone: fewer parts, but every expiry and offer can wait up to a second.
+  - A separate table of jobs to send: repeats what the hold and seat statuses already say.
+- **Follows from this:** A job carries only an id, and the worker decides what to do from Postgres. The API must not wait for Redis when it queues a job.
+- **Source:** Mine.
+
+## 9. Redis is down (R8)
+
+- **Question:** The rate limit lives in Redis. Without it, do we refuse holds or allow them without a limit?
+- **Decision:** Allow holds without the limit and log an error. This goes in the README as a known limit.
+- **Reason:** Postgres still prevents double booking, and stopping all sales is worse than losing the limit for a while.
+- **Rejected:**
+  - Refuse holds with a 503: a Redis failure would stop all sales.
+  - Count in Postgres instead: a second rate limiter to build and explain.
+- **Follows from this:** The Redis call needs a short timeout, so that a slow Redis can't block holds.
+- **Source:** Mine.
+
+## 10. Arabic names in the X-User-Id header
+
+- **Question:** Browsers refuse to send Arabic text in a header. Percent-encoding works, but turns an 11-character name into 63 characters, over the 50 limit.
+- **Decision:** Encode the name in the browser, decode it in the API, and apply the 50-character limit to the decoded name.
+- **Reason:** Browsers refuse Arabic letters in headers, so the name must be encoded. The limit applies to the decoded name because that is what the user typed.
+- **Rejected:**
+  - Send the name as it is: `fetch` throws an error.
+  - Apply the limit to the encoded name: Arabic names longer than 8 letters would be refused.
+  - Send a hash of the name: the same name typed into curl would be a different user.
+- **Source:** Mine.
+
+## 11. How many offers can one release create? (R7)
+
+- **Question:** R7 gives an offer to "the first waiting entry whose count fits". What happens to seats left over after that offer?
+- **Decision:** Keep going until nobody fits, using all the free seats in the section.
+- **Reason:** Otherwise a seat goes on sale while someone who fits is still waiting. R7 also says "fits the free seats in that section", so using only the released seats doesn't match the task.
+- **Rejected:**
+  - One offer per release: the public can take a seat that someone was waiting for.
+  - Repeat with only the released seats: doesn't match R7's wording.
+- **Source:** AI suggested, I accepted.
+
+## 12. What happens after an offer expires? (R7)
+
+- **Question:** An entry gets at most one offer. What happens to the person and the seats when that offer expires?
+- **Decision:** The person rejoins at the back, and the next person who fits gets the seats. The entry's status stays `offered` in the database. The page tells the user that the offer expired.
+- **Reason:** The task lists only three entry statuses.
+- **Rejected:**
+  - Add an `expired` status for entries: not one of the task's three.
+  - Set the same entry back to `waiting`: it could then get a second offer, which R7 forbids.
+- **Follows from this:** `/me` must keep showing the entry after its offer expires. Otherwise the page couldn't tell the user after a reload.
+- **Source:** Mine.
+
+## 13. Order of checks for a hold with a key (R8 with R9)
+
+- **Question:** Which comes first, the idempotency key or the rate limit?
+- **Decision:** Claim the key inside the transaction, then check the rate limit. On a 429, roll back so the key is not saved. Keep the Redis timeout short.
+- **Reason:** Rolling back is what keeps a 429 from being saved. The timeout must be short because the database connection stays open during the Redis call.
+- **Rejected:**
+  - Check the limit first: a repeated request could use up the limit, or get a 429 instead of its saved response.
+  - Claim the key in its own transaction: a crash would leave a claimed key with no response.
+- **Source:** Mine.
+
+## 14. Database library
+
+- **Question:** Which ORM or query builder?
+- **Decision:** TypeORM, with automatic table changes turned off.
+- **Reason:** _Not given yet._
+- **Rejected:** Kysely, which the AI proposed.
+- **Source:** Mine.
+
+## Smaller choices
+
+The AI suggested these defaults and I accepted them.
+
+| Topic | Choice |
+|---|---|
+| Rate limit | 400s and 409s count, but 429s don't, so `Retry-After` stays accurate |
+| Order of hold checks | Saved response, rate limit, valid request, active hold, then seats |
+| Same key, different request | 422, including when one key is used to confirm two different holds |
+| `unavailable` list | Inside the `error` object |
+| Leaving the waitlist | 204 if waiting or already left, 404 if not yours, 409 `ENTRY_NOT_WAITING` if already offered |
+| Cancelling an expired hold | 409 `HOLD_NOT_ACTIVE`, the only code the task lists that fits |
+| `X-User-Id` from curl | Raw Arabic also works and is the same user. A stray `%` is kept as typed |
+| `/health` | Always 200, showing `up` or `down` for each service |
+| Page updates | Polls every second. Simple, and works with two API instances |
+| Countdown | Uses server time, so a wrong computer clock doesn't matter |
+| Arabic page | Uses the digits 0-9, to match the seat ids |
+| Code layout | One NestJS codebase with API and worker entry points, plus the web app |
+| Saved responses | In Postgres, in the same transaction as the hold, so a crash can't separate them |
+| Expiry check | Reads the database clock after getting the lock, so waiting can't make it out of date |
+| Tests | Jest, in a container. Needs no Node install or extra ports, and can call each API instance directly |
+| Repeat runs | Each test and load run creates its own 500-seat event. "Summer Concert" is never touched |
