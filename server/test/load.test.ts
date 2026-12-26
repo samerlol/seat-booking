@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
-import { countSeats, percentile95 } from '../src/load-report';
-import { simulateUsers } from '../src/simulate-users';
+import { countSeats, percentile95 } from '../tools/load/load-report';
+import { simulateUsers } from '../tools/load/simulate-users';
 import { PROXY } from './support/api';
 import { findProblems } from './support/consistency';
 import { connect, newEvent, uniqueId } from './support/db';
