@@ -46,4 +46,18 @@ export class IdempotencyRepository {
       answer.body,
     ]);
   }
+
+  /**
+   * Deletes up to 1,000 keys that claim() would not look at any more. SKIP LOCKED goes around a key that a request
+   * is taking over right now. now() instead of clock_timestamp(), because only then Postgres can use the index.
+   */
+  async deleteOldKeys(tx: Tx): Promise<void> {
+    await tx.query(
+      `WITH old AS (
+         SELECT user_id, key FROM idempotency_keys WHERE created_at <= now() - make_interval(hours => $1)
+         ORDER BY created_at LIMIT 1000 FOR UPDATE SKIP LOCKED)
+       DELETE FROM idempotency_keys k USING old WHERE k.user_id = old.user_id AND k.key = old.key`,
+      [IDEMPOTENCY_KEY_HOURS],
+    );
+  }
 }

@@ -4,6 +4,7 @@ import { Database } from '../infrastructure/database/database';
 import { SectionRepository } from '../modules/events/infrastructure/section.repository';
 import { ExpireHoldUseCase } from '../modules/holds/application/expire-hold.use-case';
 import { HoldRepository } from '../modules/holds/infrastructure/hold.repository';
+import { IdempotencyRepository } from '../modules/idempotency/infrastructure/idempotency.repository';
 import { ServeWaitlistUseCase } from '../modules/waitlist/application/serve-waitlist.use-case';
 
 /**
@@ -20,6 +21,7 @@ export class Sweep implements OnApplicationBootstrap, BeforeApplicationShutdown 
     @Inject(Database) private readonly db: Database,
     @Inject(HoldRepository) private readonly holds: HoldRepository,
     @Inject(SectionRepository) private readonly sections: SectionRepository,
+    @Inject(IdempotencyRepository) private readonly keys: IdempotencyRepository,
     @Inject(ExpireHoldUseCase) private readonly expireHold: ExpireHoldUseCase,
     @Inject(ServeWaitlistUseCase) private readonly serveWaitlist: ServeWaitlistUseCase,
   ) {}
@@ -48,6 +50,7 @@ export class Sweep implements OnApplicationBootstrap, BeforeApplicationShutdown 
     for (const section of await this.sections.findSectionsToCheck(this.db)) {
       await this.attempt(`serve section ${section.section}`, () => this.serveWaitlist.execute(section));
     }
+    await this.attempt('delete old idempotency keys', () => this.keys.deleteOldKeys(this.db));
   }
 
   /** One failure must not stop the rest. The work is still in Postgres, so the next sweep tries again. */
