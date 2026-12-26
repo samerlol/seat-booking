@@ -55,7 +55,7 @@ describe('an API with its own links to Postgres and Redis', () => {
   });
 
   test('is only ready once Redis is connected, even when that is slow', async () => {
-    await open(300);
+    await open(100); // slow, but under the 250 ms after which a Redis command counts as failed
     await startApi();
     expect(await health(url)).toMatchObject({ status: 200, body: { database: 'up', redis: 'up' } });
   });

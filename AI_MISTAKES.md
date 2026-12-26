@@ -25,3 +25,15 @@ Real mistakes the AI made on this project, how each was found, and the fix.
 - **What was wrong:** In phase 2, the type of `createEvent`'s database parameter didn't match what the tests passed in. All tests passed, because Jest removes types without checking them. The error stayed in four commits, and CI would have failed.
 - **How it was found:** The AI ran the separate type check at the end of the phase, after the tests had passed.
 - **Fix:** Corrected the type. The type check now runs while the test image is built, so `npm test` can't start with a type error.
+
+## 5. The API said it was ready before Redis was connected
+
+- **What was wrong:** In phase 1, the API started answering requests while its Redis connection was still being made. For a moment, `/health` said Redis was down. Once the rate limit exists, the first requests after a restart would have skipped it.
+- **How it was found:** A health test failed once at the end of phase 2, and the AI looked for the cause instead of running it again. It failed in about 1 of 10 runs, so phase 1 was reported as passing with this problem in it. The AI's first guess, the proxy, was wrong.
+- **Fix:** The API waits for the first Redis connection, or starts without Redis if it is down. A new test slows the connection down, so it fails every time on the old code. The first version of that test was also wrong: its delay was longer than our own Redis time limit.
+
+## 6. The proxy could answer 502 for several seconds after both APIs restarted
+
+- **What was wrong:** The proxy kept nginx's default, which ignores a server for 10 seconds after one failed connection. After both APIs were recreated, every request could fail even though both were healthy again.
+- **How it was found:** While looking for the cause of mistake 5, by recreating both APIs and asking the proxy right away.
+- **Fix:** nginx now tries both servers every time (`max_fails=0`), gives up on a connection after 1 second, and looks up addresses every second. There is no automated test for this, only the manual check: 40 of 40 requests succeeded.
