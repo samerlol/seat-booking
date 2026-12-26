@@ -71,6 +71,8 @@ stateDiagram-v2
 
 Each transaction takes all its row locks before its first write (claiming the key is the one exception, and it comes before everything else). Isolation is READ COMMITTED. The clock is `clock_timestamp()`, read after the last lock, because `now()` stays frozen at the start of the transaction.
 
+**No request waits for ever.** The API and the workers wait at most 5 s for a free database connection, 3 s for a lock and 5 s for a statement. After that the transaction rolls back and the API answers 503 `SERVER_BUSY` with `Retry-After: 2`. Like every 5xx, this answer is not saved, so the same key works again (D6). Migrations have no such limits.
+
 ### Release (shared by cancel and expire)
 
 Input: a hold whose sections, row and seats are already locked.
@@ -132,11 +134,11 @@ Choosing seats: the first run of neighbouring numbers in one row, otherwise the 
 
 - **Seat map:** a held seat is `mine` only if the hold is the user's and not overdue. The user's own bookings show as `booked`.
 - **`/me`:** `activeHold` ignores an overdue hold. `waitlist` lists waiting entries with their position, and offered entries with an extra `offer` field (`active` or `expired`, and `expiresAt`). An expired offer stays in the list until the user joins that section again, so the page can say it expired. It also returns `serverTime` for the countdown.
-- **Extra error codes:** `EVENT_NOT_FOUND`, `ENTRY_NOT_FOUND` and `ENTRY_NOT_WAITING`.
+- **Extra error codes:** `EVENT_NOT_FOUND`, `ENTRY_NOT_FOUND`, `ENTRY_NOT_WAITING` and `SERVER_BUSY`.
 
 ## 4. How background work survives a crash
 
-Jobs carry only an id. Each worker also runs a **sweep**, one second after its last one ended. It finds overdue holds and sections with `needs_check`, and runs the same functions as the jobs. If one item fails, it logs the error and goes on to the next.
+Jobs carry only an id. Each worker also runs a **sweep**, one second after its last one ended. It finds overdue holds and sections with `needs_check`, and runs the same functions as the jobs. If one item fails, it logs the error and goes on to the next. A lock that it doesn't get within 3 s counts as a failure too, so a stuck row can't stop a worker. The next sweep tries again.
 
 | The crash happens | What Postgres holds | Who finishes the work |
 |---|---|---|
@@ -181,7 +183,7 @@ The consistency check: no seat belongs to two active or confirmed holds, seat st
 
 - **T1 overlap:** only as many requests as there are database connections can wait on the seat at once. The rest queue inside the API.
 - **T3 crash:** the test kills the worker's database connection, not its process. Postgres sees the same thing in both cases.
-- **A very popular seat** can use up an API's database connections while requests wait for it. This belongs in DESIGN.md as one of the first things to break.
+- **A very popular seat** can use up an API's database connections while requests wait for it. If that takes longer than 3 to 5 seconds, they get a 503 and the connections are free again. This belongs in DESIGN.md as one of the first things to break.
 - **Slow Redis:** a call over 250 ms lets the request through without counting it (D9).
 - **Large groups** can wait a long time, because R7 lets smaller entries behind them go first.
 - **An offer can surprise someone:** a user who gets an offer can't hold other seats until they confirm or cancel it (R2). The page must show the offer when this happens.

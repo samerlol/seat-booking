@@ -4,6 +4,7 @@ import { LOCALES, type Language } from './time.ts';
 export interface Problem {
   code: string;
   unavailable?: string[];
+  /** Only after a 429: how long until the user may try again. */
   waitSeconds?: number;
 }
 
@@ -30,6 +31,7 @@ const problems: Record<Language, Record<string, string | ((problem: Problem) => 
     EVENT_NOT_FOUND: 'This event does not exist.',
     ENTRY_NOT_FOUND: 'This place on the waitlist does not exist.',
     ENTRY_NOT_WAITING: 'You already got an offer for this place on the waitlist.',
+    SERVER_BUSY: 'The server is very busy right now. Nothing was changed. Please try again in a moment.',
     INTERNAL_ERROR: 'Something went wrong on our side. Please try again.',
     NO_ANSWER: 'No answer from the server. Check your connection and try again.',
   },
@@ -46,6 +48,7 @@ const problems: Record<Language, Record<string, string | ((problem: Problem) => 
     EVENT_NOT_FOUND: 'هذه الفعالية غير موجودة.',
     ENTRY_NOT_FOUND: 'هذا الدور في قائمة الانتظار غير موجود.',
     ENTRY_NOT_WAITING: 'حصلت بالفعل على عرض مقابل هذا الدور في قائمة الانتظار.',
+    SERVER_BUSY: 'الخادم مشغول جدًا الآن. لم يتغير شيء. حاول مرة أخرى بعد قليل.',
     INTERNAL_ERROR: 'حدث خطأ من جهتنا. حاول مرة أخرى.',
     NO_ANSWER: 'لا يوجد رد من الخادم. تحقق من اتصالك ثم حاول مرة أخرى.',
   },
