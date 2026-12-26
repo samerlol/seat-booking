@@ -1,7 +1,7 @@
 import { Queue, QueueEvents } from 'bullmq';
 import type { Pool } from 'pg';
 import { CHECK_WAITLIST, QUEUE } from '../src/infrastructure/queue/job-names';
-import { API_1, API_2, PROXY, send } from './support/api';
+import { API_1, API_2, PROXY, send, type Reply } from './support/api';
 import { findProblems } from './support/consistency';
 import { connect, newEvent, uniqueId } from './support/db';
 import { closeGate, waitUntilBlocked } from './support/gate';
@@ -271,7 +271,7 @@ describe('races with the waitlist', () => {
     const { entryId } = (await join(eventId, sara, 'B', 1)).body;
     await join(eventId, ali, 'B', 1);
     const gate = await closeGate(db, `SELECT 1 FROM waitlist_entries WHERE id = $1 FOR UPDATE`, [entryId]);
-    let leaving;
+    let leaving: Promise<Reply> | undefined;
     try {
       if (first === 'leaving') {
         leaving = leave(entryId, sara);
@@ -317,7 +317,7 @@ describe('races with the waitlist', () => {
     } finally {
       await gate.open();
     }
-    expect((await cancelling!).status).toBe(204);
+    expect((await cancelling).status).toBe(204);
     await waitUntilServed(db, eventId);
     expect(await offers(db, eventId)).toEqual({ [ali]: ['B-4-7', 'B-4-8'] });
   });
@@ -348,7 +348,7 @@ describe('races with the waitlist', () => {
     } finally {
       await gate.open();
     }
-    expect((await cancelling!).status).toBe(204);
+    expect((await cancelling).status).toBe(204);
     await waitUntilServed(db, eventId);
     expect(await offers(db, eventId)).toEqual({ [sara]: ['B-1-1'] });
     expect(await seatStatus(eventId, 'B-9-9')).toBe('free');

@@ -137,10 +137,12 @@ services:
 
   # Not started by "docker compose up". Run it with "npm run load".
   load:
-    <<: *server
-    command: ["node", "dist/load.js"]
-    restart: "no"
+    build:
+      context: ./server
+      target: load
+    image: seat-booking-load
     profiles: ["load"]
+    init: true
     environment:
       <<: *server-env
       API_URL: http://proxy:8080

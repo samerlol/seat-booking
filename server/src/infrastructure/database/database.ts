@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 
 /** Anything that can run SQL: a transaction, or the database itself for a single statement. */
 export interface Tx {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- rows have no type
   query(sql: string, values?: unknown[]): Promise<any[]>;
 }
 
@@ -11,7 +12,7 @@ export interface Tx {
 export class Database implements Tx {
   constructor(@Inject(DataSource) private readonly source: DataSource) {}
 
-  query(sql: string, values?: unknown[]): Promise<any[]> {
+  query(sql: string, values?: unknown[]): ReturnType<Tx['query']> {
     return this.source.query(sql, values);
   }
 

@@ -1,14 +1,17 @@
 import { Global, Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { readServiceConfig } from '../../config/config';
 import { Database } from './database';
 import { databaseOptions } from './database-options';
 
+function connectDatabase(): Promise<DataSource> {
+  const { instance, databaseUrl } = readServiceConfig();
+  return new DataSource(databaseOptions(instance, databaseUrl)).initialize();
+}
+
 @Global()
 @Module({
-  providers: [
-    { provide: DataSource, useFactory: () => new DataSource(databaseOptions(process.env.INSTANCE!)).initialize() },
-    Database,
-  ],
+  providers: [{ provide: DataSource, useFactory: connectDatabase }, Database],
   exports: [DataSource, Database],
 })
 export class DatabaseModule implements OnApplicationShutdown {

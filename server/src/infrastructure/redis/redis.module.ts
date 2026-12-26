@@ -1,11 +1,12 @@
 import { once } from 'node:events';
 import { Global, Inject, Logger, Module, type OnApplicationShutdown } from '@nestjs/common';
 import Redis from 'ioredis';
+import { readServiceConfig } from '../../config/config';
 
 export const REDIS = Symbol('REDIS');
 
 async function connectRedis(): Promise<Redis> {
-  const redis = new Redis(process.env.REDIS_URL!, {
+  const redis = new Redis(readServiceConfig().redisUrl, {
     // Fail at once when Redis is down, instead of keeping requests waiting for it to come back.
     enableOfflineQueue: false,
     commandTimeout: 250,
