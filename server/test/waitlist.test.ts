@@ -309,7 +309,7 @@ describe('races with the waitlist', () => {
       await cancel(first, 'omar');
       await waitUntilBlocked(db, { worker: 1 });
       // The worker only knows about B-4-7, which is not enough for Ali. Now B-4-8 is released too.
-      // That must wait for the worker. If it does not, we go on anyway and Ali loses his turn below.
+      // That must wait for the worker. If it does not, we go on anyway and Ali gets no offer below.
       cancelling = cancel(second, 'lina');
       await Promise.race([cancelling, waitUntilBlocked(db, { worker: 1, api: 1 })]);
     } finally {
@@ -318,6 +318,38 @@ describe('races with the waitlist', () => {
     expect((await cancelling!).status).toBe(204);
     await waitUntilServed(db, eventId);
     expect(await offers(db, eventId)).toEqual({ [ali]: ['B-4-7', 'B-4-8'] });
+  });
+
+  test('20 people who join at the same moment get the places 1 to 20', async () => {
+    const people = Array.from({ length: 20 }, (_, i) => `fan-${i}`);
+    const replies = await Promise.all(people.map((user, i) => join(eventId, user, 'B', 1, i % 2 === 0 ? API_1 : API_2)));
+    const places = replies.map((reply) => reply.body.position);
+    expect([...places].sort((a, b) => a - b)).toEqual(people.map((_, i) => i + 1));
+    // The place they were told is the place they really have.
+    const now = await Promise.all(people.map(async (user) => (await me(user)).waitlist[0].position));
+    expect(now).toEqual(places);
+  });
+
+  test('a cancel does not deadlock with a worker that is still locking the free seats', async () => {
+    const holdId = await holdSeats('omar', ['B-4-7']);
+    await join(eventId, sara, 'B', 1);
+    // Workers lock the free seats in id order, so this stops them at the very first one.
+    const gate = await closeGate(db, `SELECT 1 FROM seats WHERE event_id = $1 AND id = 'B-1-1' FOR UPDATE`, [eventId]);
+    let cancelling;
+    try {
+      await cancel(holdId, 'omar');
+      await waitUntilBlocked(db, { worker: 1 });
+      // The worker saw B-9-9 as free and still has to lock it. Meanwhile Lina takes it and cancels.
+      const second = await holdSeats('lina', ['B-9-9']);
+      cancelling = cancel(second, 'lina');
+      await waitUntilBlocked(db, { worker: 1, api: 1 });
+    } finally {
+      await gate.open();
+    }
+    expect((await cancelling!).status).toBe(204);
+    await waitUntilServed(db, eventId);
+    expect(await offers(db, eventId)).toEqual({ [sara]: ['B-1-1'] });
+    expect(await seatStatus(eventId, 'B-9-9')).toBe('free');
   });
 
   test('releases in all sections at once, with the same people waiting everywhere', async () => {
