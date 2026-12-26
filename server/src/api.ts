@@ -6,8 +6,10 @@ import { ErrorFilter } from './errors';
 import { EventsController } from './events.controller';
 import { HealthController } from './health.controller';
 import { HoldsController } from './holds.controller';
+import { Jobs } from './jobs';
+import { MeController } from './me.controller';
 
-@Module({ imports: [ConnectionsModule], controllers: [HealthController, EventsController, HoldsController] })
+@Module({ imports: [ConnectionsModule], controllers: [HealthController, EventsController, HoldsController, MeController], providers: [Jobs] })
 class ApiModule {}
 
 async function start(): Promise<void> {

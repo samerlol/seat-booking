@@ -1,9 +1,10 @@
 import 'reflect-metadata';
 import { Logger, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { Background } from './background';
 import { ConnectionsModule } from './connections.module';
 
-@Module({ imports: [ConnectionsModule] })
+@Module({ imports: [ConnectionsModule], providers: [Background] })
 class WorkerModule {}
 
 async function start(): Promise<void> {

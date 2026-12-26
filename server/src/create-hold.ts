@@ -1,4 +1,5 @@
 import type { DataSource } from 'typeorm';
+import { expireOverdueHold } from './end-hold';
 import { ApiError, eventNotFound, invalidRequest } from './errors';
 import { HOLD_MINUTES, MAX_SEATS_PER_HOLD } from './rules';
 
@@ -13,7 +14,8 @@ export interface Hold {
  * Holds all the seats or none of them (R3). The order of the steps matters:
  * lock the seats, then check, then write. Every check comes before the first write.
  */
-export function createHold(db: DataSource, eventId: string, userId: string, body: unknown): Promise<Hold> {
+export async function createHold(db: DataSource, eventId: string, userId: string, body: unknown): Promise<Hold> {
+  await expireOverdueHold(db, eventId, userId);
   return db.transaction(async (tx) => {
     const seatIds = readSeatIds(body);
 
