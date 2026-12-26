@@ -58,4 +58,4 @@ BullMQ could have been the only thing that starts expiries and offers. It is sim
 
 So the queue only makes things fast. Each worker also looks in Postgres every second for expired holds and unfinished waitlist checks. A job that is lost, repeated or early does no harm, because the worker locks the row and checks its status before doing anything. That check is what makes each piece of work happen exactly once, not the queue.
 
-The cost is one small query per worker every second, and up to about a second of delay when a job is lost.
+The cost is three small queries per worker every second, and up to about a second of delay when a job is lost.
