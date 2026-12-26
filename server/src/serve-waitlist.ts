@@ -24,7 +24,8 @@ export async function serveWaitlist(db: DataSource, jobs: Jobs, section: Section
  */
 function makeOneOffer(db: DataSource, { eventId, section }: Section): Promise<string | null> {
   return db.transaction(async (tx) => {
-    // 1. Lock. Only one worker at a time serves a section.
+    // 1. Lock. Only one worker at a time serves a section, and no seats can be released here until we commit.
+    // Otherwise step 3 could clear needs_check just after a release had set it.
     const [state] = await tx.query(
       `SELECT needs_check FROM sections WHERE event_id = $1 AND section = $2 FOR UPDATE`,
       [eventId, section],

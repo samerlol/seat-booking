@@ -7,7 +7,7 @@ export function joinWaitlist(db: DataSource, eventId: string, userId: string, bo
   return db.transaction(async (tx) => {
     const { section, count } = readEntry(body);
 
-    // The lock puts joins and releases in one order: a release either sees this entry, or happened before it.
+    // People join one at a time, so seq follows the order of the commits and nobody is told the same position twice.
     const [locked] = await tx.query(`SELECT 1 FROM sections WHERE event_id = $1 AND section = $2 FOR UPDATE`, [
       eventId,
       section,

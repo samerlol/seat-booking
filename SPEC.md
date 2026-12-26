@@ -107,12 +107,12 @@ Input: a hold whose sections, row and seats are already locked.
 
 ### Cancel
 
-1. Lock the sections, the hold, then the seats. Missing or someone else's: 404. Not active, or overdue: `HOLD_NOT_ACTIVE`.
+1. Lock the sections, the hold, then the seats. The sections come first because the worker also locks a section before its seats. The other way round, the two can deadlock. Missing or someone else's: 404. Not active, or overdue: `HOLD_NOT_ACTIVE`.
 2. Release as `cancelled`. Commit, then queue the waitlist checks.
 
 ### Join and leave the waitlist
 
-- **Join:** lock the section, insert the entry with `ON CONFLICT DO NOTHING` (no row: `ALREADY_ON_WAITLIST`), count the position. The section lock means that a release either sees this entry or happened before it.
+- **Join:** lock the section, insert the entry with `ON CONFLICT DO NOTHING` (no row: `ALREADY_ON_WAITLIST`), count the position. The section lock makes people join one at a time. Without it, two people could be told the same position, and `seq` might not follow the order of the commits.
 - **Leave:** one `UPDATE ... WHERE status = 'waiting'`. If an offer got there first, answer `ENTRY_NOT_WAITING`.
 
 ### Check the waitlist (worker)
@@ -120,7 +120,7 @@ Input: a hold whose sections, row and seats are already locked.
 Each round is one transaction and makes **at most one offer**. Two workers that each make several offers in one transaction can block each other. That deadlock was reproduced in a test database.
 
 0. Expire any overdue holds of users waiting in this section, each in its own transaction. Otherwise a person could be skipped because of a hold that is already over.
-1. Lock the section. If `needs_check` is false, stop.
+1. Lock the section. If `needs_check` is false, stop. The lock also makes a release wait until this round is over, so step 5 can't clear a `needs_check` that a release has just set.
 2. Lock the section's `free` and `releasing` seats.
 3. Go through the waiting entries by `seq`, skipping those that need too many seats or whose user has an active hold (D2). Lock the entry and insert the hold with `ON CONFLICT DO NOTHING`. If the user just got another hold, try the next entry.
 4. **Offer made:** set the entry to `offered`, add `hold_seats`, set the seats to `held`. Commit, queue the expiry job, start the next round.

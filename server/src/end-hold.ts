@@ -71,8 +71,9 @@ export async function expireOverdueHold(db: DataSource, eventId: string, userId:
 }
 
 /**
- * Locks the sections of a hold that may be released. This comes before every other lock.
- * It keeps people from joining the waitlist while we look whether anybody is waiting.
+ * Locks the sections of a hold that may be released, before any of its seats. A worker locks in the same order.
+ * If we locked the seats first, a worker could hold the section and wait for our seat while we wait for
+ * the section: a deadlock.
  */
 async function lockSections(tx: EntityManager, holdId: string): Promise<void> {
   if (!isUuid(holdId)) return;
