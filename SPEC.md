@@ -87,7 +87,7 @@ Input: a hold whose sections, row and seats are already locked.
 ### Create a hold
 
 0. If the user has an overdue hold, expire it first, in its own transaction.
-1. If there is a key, claim it in one statement: insert it, or take it over if the saved one is more than 24 hours old (`ON CONFLICT DO UPDATE ... WHERE` it is old). An identical request that arrives now waits here. If the claim returns nothing, a saved response exists:
+1. If there is a key, it must have 1 to 255 characters, otherwise 400. (Postgres can't index very long values, so without a limit a huge key would cause a 500.) Claim it in one statement: insert it, or take it over if the saved one is more than 24 hours old (`ON CONFLICT DO UPDATE ... WHERE` it is old). An identical request that arrives now waits here. If the claim returns nothing, a saved response exists:
    - Same request: return the saved response. Nothing else happens.
    - Different request: check the rate limit, then answer 422.
 2. Check the rate limit in Redis, with a 250 ms timeout. Over the limit: roll back and answer 429. Redis fails: log an error and continue (D9).

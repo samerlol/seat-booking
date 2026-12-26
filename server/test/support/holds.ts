@@ -2,10 +2,12 @@ import type { Pool } from 'pg';
 import { PROXY, send } from './api';
 import { waitUntil } from './wait';
 
-export const hold = (eventId: string, user: string, seatIds: string[], api = PROXY) =>
-  send('POST', `${api}/events/${eventId}/holds`, { user, body: { seatIds } });
-export const confirm = (holdId: string, user: string, api = PROXY) =>
-  send('POST', `${api}/holds/${holdId}/confirm`, { user });
+const withKey = (key?: string): Record<string, string> => (key === undefined ? {} : { 'Idempotency-Key': key });
+
+export const hold = (eventId: string, user: string, seatIds: string[], api = PROXY, key?: string) =>
+  send('POST', `${api}/events/${eventId}/holds`, { user, headers: withKey(key), body: { seatIds } });
+export const confirm = (holdId: string, user: string, api = PROXY, key?: string) =>
+  send('POST', `${api}/holds/${holdId}/confirm`, { user, headers: withKey(key) });
 export const cancel = (holdId: string, user: string, api = PROXY) =>
   send('DELETE', `${api}/holds/${holdId}`, { user });
 export const me = async (user: string) => (await send('GET', `${PROXY}/me`, { user })).body;
