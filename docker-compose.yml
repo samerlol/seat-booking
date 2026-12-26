@@ -89,26 +89,29 @@ services:
       - ./proxy/default.conf:/etc/nginx/conf.d/default.conf:ro
     ports:
       - "8080:8080"
+      # The page. Port 3000 already in use? Start with: WEB_PORT=3100 docker compose up
+      - "${WEB_PORT:-3000}:3000"
     depends_on:
       api-1: { condition: service_healthy }
       api-2: { condition: service_healthy }
+      web: { condition: service_healthy }
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health", "http://127.0.0.1:3000"]
       interval: 1s
       timeout: 3s
       retries: 60
 
+  # The page. Browsers reach it through the proxy.
   web:
     build: ./web
     image: seat-booking-web
     init: true
-    ports:
-      # Port 3000 already in use? Start with: WEB_PORT=3100 docker compose up
-      - "${WEB_PORT:-3000}:3000"
-    depends_on:
-      proxy: { condition: service_healthy }
+    environment:
+      # Not 3000 like the APIs. Docker gives addresses to new containers again, and nginx can use an old one
+      # for a second. Then nobody must answer there, instead of the wrong program.
+      PORT: 3001
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3001"]
       interval: 1s
       timeout: 3s
       retries: 60

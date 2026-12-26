@@ -19,6 +19,21 @@ describe('GET /health through the proxy', () => {
   });
 });
 
+describe('port 3000, the address of the page', () => {
+  test('sends /api/ to an API', async () => {
+    expect(await health('http://proxy:3000/api')).toMatchObject({
+      status: 200,
+      body: { instance: expect.stringMatching(/^api-[12]$/), database: 'up', redis: 'up' },
+    });
+  });
+
+  test('sends everything else to Next.js', async () => {
+    const response = await fetch('http://proxy:3000/', { signal: AbortSignal.timeout(5_000) });
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('/_next/static/');
+  });
+});
+
 describe('an API with its own links to Postgres and Redis', () => {
   let own: OwnApi;
   afterEach(() => own.close());

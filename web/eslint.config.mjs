@@ -27,6 +27,4 @@ export default defineConfig(
       ],
     },
   },
-  // Next.js wants functions that return a promise here, also if they have nothing to wait for.
-  { files: ['next.config.ts'], rules: { '@typescript-eslint/require-await': 'off' } },
 );

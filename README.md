@@ -20,7 +20,7 @@ The first start builds the images and takes a few minutes. Then open:
 - the web page: http://localhost:3000
 - the API: http://localhost:8080
 
-If port 3000 is in use, start it with `WEB_PORT=3100 docker compose up`. To delete all data and start again, run `docker compose down -v`.
+If port 3000 is in use, run `export WEB_PORT=3100` first. The tests and the load script need the same setting, because they would otherwise start the proxy again on port 3000. To delete all data and start again, run `docker compose down -v`.
 
 ## Run the tests
 
@@ -78,9 +78,10 @@ Total run time                            0.7 s
 ## How it works
 
 ```
-browser ── web (Next.js, :3000) ── proxy (nginx, :8080) ──┬── api-1 ──┬── Postgres: the truth
-                                                          └── api-2 ──┼── Redis: rate limit, job queue
-                                              worker-1 and worker-2 ──┘
+browser ── proxy (nginx, :3000 and :8080) ──┬── web (Next.js): the page
+                                            ├── api-1 ──┬── Postgres: the truth
+                                            └── api-2 ──┼── Redis: rate limit, job queue
+                                worker-1 and worker-2 ──┘
 ```
 
 Where to find each rule in `server/src`:
