@@ -20,7 +20,7 @@ The first start builds the images and takes a few minutes. Then open:
 - the web page: http://localhost:3000
 - the API: http://localhost:8080
 
-If port 3000 is in use, run `export WEB_PORT=3100` first. The tests and the load script need the same setting, because they would otherwise start the proxy again on port 3000. To delete all data and start again, run `docker compose down -v`.
+If port 3000 is in use, choose another one with `echo WEB_PORT=3100 > .env` and start again. Docker Compose reads this file for every command, and the tests and the load script need the same setting. To delete all data and start again, run `docker compose down -v`.
 
 ## Run the tests
 
@@ -145,7 +145,7 @@ The most important ones. The rest, with reasons, are in [DECISIONS.md](DECISIONS
 
 ## Where the AI was wrong
 
-I used Claude Code for this project. [AI_MISTAKES.md](AI_MISTAKES.md) has all 16 mistakes. The most useful ones:
+I used Claude Code for this project. [AI_MISTAKES.md](AI_MISTAKES.md) has all 17 mistakes. The most useful ones:
 
 - **It checked before locking.** The first draft of the spec looked for the user's active hold and only then locked the seats. Two requests from one user could then give the wrong error. Found by reviewing the draft, then confirmed with two database sessions.
 - **A test that could not fail.** The first test for overdue holds passed even without the code it was meant to check. Found by removing that code in a copy of the project and running the test again.

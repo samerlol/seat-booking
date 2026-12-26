@@ -89,7 +89,7 @@ services:
       - ./proxy/default.conf:/etc/nginx/conf.d/default.conf:ro
     ports:
       - "8080:8080"
-      # The page. Port 3000 already in use? Start with: WEB_PORT=3100 docker compose up
+      # The page. Port 3000 already in use? Write WEB_PORT=3100 into a file named .env.
       - "${WEB_PORT:-3000}:3000"
     depends_on:
       api-1: { condition: service_healthy }

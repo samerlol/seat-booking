@@ -97,3 +97,9 @@ Real mistakes the AI made on this project, how each was found, and the fix.
 - **What was wrong:** During the refactoring, an AI agent ran the first version of the settings test directly on the computer instead of in a container. That test starts the real programs without addresses. The settings check did not exist yet, so the programs used their default, `localhost`, where another project's Redis was listening. The queue library wrote one small key there.
 - **How it was found:** The agent reported it. A look at that Redis, without changing anything, showed one key with two settings of the queue library and no data.
 - **Fix:** Every program now stops before it connects to anything if an address is missing. The test also points at port 1, where nothing listens, in case that check is ever lost. Server tests now only run in containers.
+
+## 17. After a rebuild, the page's requests went to the API
+
+- **What was wrong:** nginx was put in front of the page and the API. Next.js and the APIs all listened on port 3000 inside Docker. Docker gives the address of a removed container to a new one, and nginx can use an old address for a second or two. So after a rebuild, API calls could reach Next.js, and requests for the page could reach an API.
+- **How it was found:** The AI replaced the containers again and again while the proxy kept running, because mistakes 6 and 10 were about the same thing. It was found before the commit.
+- **Fix:** Inside Docker, the page now listens on port 3001. At an old address nobody answers on that port, so a request can fail for a moment but never reaches the wrong program.
