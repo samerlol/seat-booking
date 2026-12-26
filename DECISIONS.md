@@ -156,6 +156,17 @@ The AI wrote the "Rejected" lists. For decisions 2 to 10 it wrote them after I h
 - **Rejected:** Kysely, which the AI proposed.
 - **Source:** Mine.
 
+## 15. The API's database user
+
+- **Question:** The API and the workers connected as the owner of the tables, a superuser. Should they have fewer rights?
+- **Decision:** Yes. They connect as `seats_app`, which can read and write rows but can't change tables. Migrations and tests keep the owner, `seats`. A migration creates `seats_app`, and the `migrate` container sets its password from `APP_DATABASE_PASSWORD`.
+- **Reason:** With a superuser, a bug or an attack through the API could drop the indexes that prevent double booking.
+- **Rejected:**
+  - A script that runs when Postgres starts for the first time. It never runs on an existing volume.
+  - A migration with the password in it. Production would get a password that everyone can read.
+- **Trade-off:** Two passwords instead of one, and `seats_app` can still change or delete every row. The passwords in `docker-compose.yml` are only for the local setup. Production takes both from a secret store.
+- **Source:** AI suggested, I accepted.
+
 ## Smaller choices
 
 The AI suggested these defaults and I accepted them.
