@@ -135,7 +135,7 @@ The most important ones. The rest, with reasons, are in [DECISIONS.md](DECISIONS
 
 ## Where the AI was wrong
 
-I used Claude Code for this project. [AI_MISTAKES.md](AI_MISTAKES.md) has all 15 mistakes. The most useful ones:
+I used Claude Code for this project. [AI_MISTAKES.md](AI_MISTAKES.md) has all 16 mistakes. The most useful ones:
 
 - **It checked before locking.** The first draft of the spec looked for the user's active hold and only then locked the seats. Two requests from one user could then give the wrong error. Found by reviewing the draft, then confirmed with two database sessions.
 - **A test that could not fail.** The first test for overdue holds passed even without the code it was meant to check. Found by removing that code in a copy of the project and running the test again.

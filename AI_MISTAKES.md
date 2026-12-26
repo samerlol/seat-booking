@@ -91,3 +91,9 @@ Real mistakes the AI made on this project, how each was found, and the fix.
 - **What was wrong:** During the refactoring, the workers needed 3.5 seconds to release 250 overdue holds in one measurement and 1.3 to 2.0 in the next. The AI wrote that the first one was slow because the app had just started. It had not checked that.
 - **How it was found:** After the next change, which only moved files, the slow result came back on an app that had been running for a while. So the AI measured how far apart the two workers do their checks. When both check at the same moment, the 250 holds take 2.7 to 3.0 seconds. When the checks are at least 0.14 seconds apart, they take 1.5 to 2.1.
 - **Fix:** The baseline now gives both results with the real reason: each check takes at most 100 holds and then pauses for a second, so two workers in step do the same work and pause together. The code did not change yet. The planned change to this check now also removes the pause while there is more to do.
+
+## 16. A test run reached the Redis of another project
+
+- **What was wrong:** During the refactoring, an AI agent ran the first version of the settings test directly on the computer instead of in a container. That test starts the real programs without addresses. The settings check did not exist yet, so the programs used their default, `localhost`, where another project's Redis was listening. The queue library wrote one small key there.
+- **How it was found:** The agent reported it. A look at that Redis, without changing anything, showed one key with two settings of the queue library and no data.
+- **Fix:** Every program now stops before it connects to anything if an address is missing. The test also points at port 1, where nothing listens, in case that check is ever lost. Server tests now only run in containers.
