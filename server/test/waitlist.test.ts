@@ -295,6 +295,31 @@ describe('races with the waitlist', () => {
     }
   });
 
+  test('a release that arrives while a worker decides that nobody fits is not lost', async () => {
+    const first = await holdSeats('omar', ['B-4-7']);
+    const second = await holdSeats('lina', ['B-4-8']);
+    await sellOut(eventId, 'B', ['B-4-7', 'B-4-8']);
+    const { entryId } = (await join(eventId, sara, 'B', 1)).body;
+    await join(eventId, ali, 'B', 2);
+
+    // Sara is leaving, but that is not committed yet. The worker has to wait to see whether she still wants a seat.
+    const gate = await closeGate(db, `UPDATE waitlist_entries SET status = 'cancelled' WHERE id = $1`, [entryId]);
+    let cancelling;
+    try {
+      await cancel(first, 'omar');
+      await waitUntilBlocked(db, { worker: 1 });
+      // The worker only knows about B-4-7, which is not enough for Ali. Now B-4-8 is released too.
+      // That must wait for the worker. If it does not, we go on anyway and Ali loses his turn below.
+      cancelling = cancel(second, 'lina');
+      await Promise.race([cancelling, waitUntilBlocked(db, { worker: 1, api: 1 })]);
+    } finally {
+      await gate.open();
+    }
+    expect((await cancelling!).status).toBe(204);
+    await waitUntilServed(db, eventId);
+    expect(await offers(db, eventId)).toEqual({ [ali]: ['B-4-7', 'B-4-8'] });
+  });
+
   test('releases in all sections at once, with the same people waiting everywhere', async () => {
     const sections = ['A', 'B', 'C', 'D', 'E'];
     const holds = await Promise.all(
