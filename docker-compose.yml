@@ -41,7 +41,7 @@ services:
   # Creates the tables and the seed event, then exits.
   migrate:
     <<: *server
-    command: ["node", "dist/migrate.js"]
+    command: ["node", "dist/main.migrate.js"]
     environment:
       <<: *server-env
     depends_on:
@@ -49,7 +49,7 @@ services:
 
   api-1: &api
     <<: *server
-    command: ["node", "dist/api.js"]
+    command: ["node", "dist/main.api.js"]
     environment:
       <<: *server-env
       INSTANCE: api-1
@@ -70,7 +70,7 @@ services:
 
   worker-1: &worker
     <<: *server
-    command: ["node", "dist/worker.js"]
+    command: ["node", "dist/main.worker.js"]
     environment:
       <<: *server-env
       INSTANCE: worker-1

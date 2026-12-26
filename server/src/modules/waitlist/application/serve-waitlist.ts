@@ -1,8 +1,8 @@
 import type { DataSource } from 'typeorm';
-import { expireHold, type Section } from './end-hold';
-import { insertHold, takeSeats } from './insert-hold';
-import type { Jobs } from './jobs';
-import { pickSeats, type SeatPosition } from './pick-seats';
+import { expireHold, type Section } from '../../holds/application/end-hold';
+import { insertHold, takeSeats } from '../../holds/infrastructure/insert-hold';
+import type { Jobs } from '../../../infrastructure/queue/job-queue';
+import { pickSeats, type SeatPosition } from '../domain/pick-seats';
 
 /**
  * Gives a section's released seats to the people waiting for it, in the order they joined, until nobody

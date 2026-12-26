@@ -2,10 +2,10 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { Inject, Injectable, Logger, type BeforeApplicationShutdown, type OnApplicationBootstrap } from '@nestjs/common';
 import { Worker, type Job } from 'bullmq';
 import { DataSource } from 'typeorm';
-import { expireHold, type Section } from './end-hold';
-import { Jobs } from './jobs';
-import { CHECK_WAITLIST, EXPIRE_HOLD, QUEUE } from './queue';
-import { serveWaitlist } from './serve-waitlist';
+import { expireHold, type Section } from '../modules/holds/application/end-hold';
+import { Jobs } from '../infrastructure/queue/job-queue';
+import { CHECK_WAITLIST, EXPIRE_HOLD, QUEUE } from '../infrastructure/queue/job-names';
+import { serveWaitlist } from '../modules/waitlist/application/serve-waitlist';
 
 /**
  * Finds work in two ways. BullMQ jobs make it fast. The sweep makes it certain: every second it looks

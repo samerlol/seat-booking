@@ -1,7 +1,7 @@
 import { Queue } from 'bullmq';
 import Redis from 'ioredis';
 import type { Pool } from 'pg';
-import { QUEUE } from '../src/queue';
+import { QUEUE } from '../src/infrastructure/queue/job-names';
 import { API_1, API_2, PROXY, type Reply } from './support/api';
 import { findProblems } from './support/consistency';
 import { connect, newEvent, uniqueId } from './support/db';

@@ -1,9 +1,9 @@
 import 'reflect-metadata';
 import { Logger, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { Background } from './background';
-import { ConnectionsModule } from './connections.module';
-import { Jobs } from './jobs';
+import { Background } from './worker/background';
+import { ConnectionsModule } from './infrastructure/connections.module';
+import { Jobs } from './infrastructure/queue/job-queue';
 
 @Module({ imports: [ConnectionsModule], providers: [Jobs, Background] })
 class WorkerModule {}

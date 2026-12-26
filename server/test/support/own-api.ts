@@ -15,7 +15,7 @@ export async function openOwnApi(redisDelay = 0) {
     postgres,
     redis,
     async start() {
-      api = spawn('node', ['dist/api.js'], {
+      api = spawn('node', ['dist/main.api.js'], {
         env: {
           ...process.env,
           PORT: '4100',

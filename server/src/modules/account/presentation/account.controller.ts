@@ -1,6 +1,6 @@
 import { Controller, Get, Inject } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { UserId } from './user-id';
+import { UserId } from '../../../common/http/current-user.decorator';
 
 const SEAT_IDS = `ARRAY(
   SELECT s.id FROM hold_seats hs JOIN seats s ON s.event_id = hs.event_id AND s.id = hs.seat_id

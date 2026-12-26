@@ -1,6 +1,6 @@
 import { Queue, QueueEvents } from 'bullmq';
 import type { Pool } from 'pg';
-import { CHECK_WAITLIST, QUEUE } from '../src/queue';
+import { CHECK_WAITLIST, QUEUE } from '../src/infrastructure/queue/job-names';
 import { API_1, API_2, PROXY, send } from './support/api';
 import { findProblems } from './support/consistency';
 import { connect, newEvent, uniqueId } from './support/db';

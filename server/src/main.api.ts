@@ -1,14 +1,14 @@
 import 'reflect-metadata';
 import { Logger, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { ConnectionsModule } from './connections.module';
-import { ErrorFilter } from './errors';
-import { EventsController } from './events.controller';
-import { HealthController } from './health.controller';
-import { HoldsController } from './holds.controller';
-import { Jobs } from './jobs';
-import { MeController } from './me.controller';
-import { WaitlistController } from './waitlist.controller';
+import { ConnectionsModule } from './infrastructure/connections.module';
+import { ErrorFilter } from './common/errors';
+import { EventsController } from './modules/events/presentation/events.controller';
+import { HealthController } from './modules/health/presentation/health.controller';
+import { HoldsController } from './modules/holds/presentation/holds.controller';
+import { Jobs } from './infrastructure/queue/job-queue';
+import { MeController } from './modules/account/presentation/account.controller';
+import { WaitlistController } from './modules/waitlist/presentation/waitlist.controller';
 
 @Module({ imports: [ConnectionsModule], controllers: [HealthController, EventsController, HoldsController, MeController, WaitlistController], providers: [Jobs] })
 class ApiModule {}

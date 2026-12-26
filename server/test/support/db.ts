@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
-import { createEvent } from '../../src/create-event';
+import { createEvent } from '../../src/modules/events/infrastructure/create-event';
 
 export function connect(): Pool {
   return new Pool({ connectionString: process.env.DATABASE_URL, application_name: 'test' });

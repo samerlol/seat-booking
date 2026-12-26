@@ -1,7 +1,7 @@
 import { setTimeout as pause } from 'node:timers/promises';
 import Redis from 'ioredis';
 import type { Pool } from 'pg';
-import { takeTurn } from '../src/take-turn';
+import { takeTurn } from '../src/modules/rate-limiting/infrastructure/sliding-window';
 import { findProblems } from './support/consistency';
 import { connect, newEvent, uniqueId } from './support/db';
 import { cancel, hold } from './support/holds';

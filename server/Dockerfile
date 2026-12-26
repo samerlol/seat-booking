@@ -21,4 +21,4 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
 USER node
-CMD ["node", "dist/api.js"]
+CMD ["node", "dist/main.api.js"]

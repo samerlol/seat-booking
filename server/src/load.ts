@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
-import { createEvent } from './create-event';
-import { databaseOptions } from './database';
+import { createEvent } from './modules/events/infrastructure/create-event';
+import { databaseOptions } from './infrastructure/database/database-options';
 import { countSeats, percentile95 } from './load-report';
 import { simulateUsers } from './simulate-users';
 
