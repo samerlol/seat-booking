@@ -79,3 +79,9 @@ Real mistakes the AI made on this project, how each was found, and the fix.
 - **What was wrong:** SPEC.md said that all numbers from the rules are in `rules.ts`. The 60 seconds of the rate limit and the 24 hours of the idempotency keys were written directly in other files. Someone changing a rule would have looked in the wrong place.
 - **How it was found:** In phase 9, the AI wanted to repeat the sentence in the README and compared it with the code first.
 - **Fix:** Both numbers are now in `rules.ts`. A comment there also says which numbers the page has its own copy of.
+
+## 14. No test checked that the rate limit lasts a full minute
+
+- **What was wrong:** The rate limit tests only wanted a `Retry-After` between 1 and 60 seconds. A limit of 10 requests per 30 seconds passed all of them, although R8 says one minute. In phase 5 the AI had checked a real minute by hand, but did not notice that no test covers it.
+- **How it was found:** After moving the number to `rules.ts` in phase 9, the AI changed it to 30 in a copy of the project. All 9 rate limit tests still passed.
+- **Fix:** The test now also checks that the wait is at least 60 seconds minus the time since the test started. With 30 seconds it fails.

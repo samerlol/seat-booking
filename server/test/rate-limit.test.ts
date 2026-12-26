@@ -82,6 +82,7 @@ describe('POST /events/:eventId/holds, more than 10 times a minute', () => {
   });
 
   test('429 RATE_LIMITED: counts only hold requests, for each user, over all events', async () => {
+    const start = Date.now();
     for (let i = 0; i < 10; i++) {
       const reply = await hold(eventId, sara, ['B-4-7']);
       expect(reply.status).toBe(201);
@@ -92,7 +93,9 @@ describe('POST /events/:eventId/holds, more than 10 times a minute', () => {
       const seconds = Number(reply.headers.get('Retry-After'));
       expect(reply.status).toBe(429);
       expect(reply.body).toEqual({ error: { code: 'RATE_LIMITED', message: expect.stringContaining(`${seconds} second`) } });
-      expect(seconds).toBeGreaterThan(0);
+      // The first request is at most as old as this test, so the rest of its minute is still to come.
+      const testSeconds = (Date.now() - start) / 1000;
+      expect(seconds).toBeGreaterThanOrEqual(Math.floor(60 - testSeconds));
       expect(seconds).toBeLessThanOrEqual(60);
     }
     expect((await hold(eventId, uniqueId('omar'), ['B-4-7'])).status).toBe(201);
