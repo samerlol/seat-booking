@@ -8,6 +8,7 @@ export class ApiError extends Error {
     readonly code: string,
     message: string,
     readonly details: Record<string, unknown> = {},
+    readonly headers: Record<string, string> = {},
   ) {
     super(message);
   }
@@ -26,7 +27,7 @@ export class ErrorFilter implements ExceptionFilter {
   catch(error: unknown, host: ArgumentsHost): void {
     const answer = toApiError(error);
     if (answer.status >= 500) new Logger('Api').error(error);
-    host.switchToHttp().getResponse<Response>().status(answer.status).json(answer.body);
+    host.switchToHttp().getResponse<Response>().status(answer.status).set(answer.headers).json(answer.body);
   }
 }
 
