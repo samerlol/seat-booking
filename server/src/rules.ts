@@ -1,6 +1,12 @@
-/** The numbers from the task's rules. Change a rule here. */
+/**
+ * The numbers from the task's rules. Change a rule here.
+ * The page has its own copies: 6 seats and 50 characters in web/app/parts.tsx, and "6 seats" and
+ * "10 minutes" in web/lib/texts.ts.
+ */
 export const MAX_USER_ID_LENGTH = 50;
 export const MAX_SEATS_PER_HOLD = 6;
 export const HOLD_MINUTES = 10;
-export const HOLD_REQUESTS_PER_MINUTE = 10;
+export const MAX_HOLD_REQUESTS = 10; // per RATE_LIMIT_SECONDS
+export const RATE_LIMIT_SECONDS = 60;
 export const MAX_IDEMPOTENCY_KEY_LENGTH = 255;
+export const IDEMPOTENCY_KEY_HOURS = 24;

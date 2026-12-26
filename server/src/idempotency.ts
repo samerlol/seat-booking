@@ -3,7 +3,7 @@ import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
 import type { Request } from 'express';
 import type { DataSource, EntityManager } from 'typeorm';
 import { ApiError, invalidRequest } from './errors';
-import { MAX_IDEMPOTENCY_KEY_LENGTH } from './rules';
+import { IDEMPOTENCY_KEY_HOURS, MAX_IDEMPOTENCY_KEY_LENGTH } from './rules';
 
 /** The Idempotency-Key header, or undefined if the client didn't send one. */
 export const IdempotencyKey = createParamDecorator((_: unknown, context: ExecutionContext): string | undefined => {
@@ -81,9 +81,9 @@ async function claim(tx: EntityManager, userId: string, key: string, fingerprint
      VALUES ($1, $2, $3, clock_timestamp())
      ON CONFLICT (user_id, key) DO UPDATE
        SET fingerprint = excluded.fingerprint, status_code = NULL, body = NULL, created_at = excluded.created_at
-       WHERE old.created_at <= excluded.created_at - interval '24 hours'
+       WHERE old.created_at <= excluded.created_at - make_interval(hours => $4)
      RETURNING 1`,
-    [userId, key, fingerprint],
+    [userId, key, fingerprint, IDEMPOTENCY_KEY_HOURS],
   );
   if (claimed.length > 0) return null;
   const [saved]: { fingerprint: string; status_code: number; body: string }[] = await tx.query(
