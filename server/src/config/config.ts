@@ -19,11 +19,15 @@ export function readApiConfig(env: Env = process.env) {
 }
 
 export function readMigrateConfig(env: Env = process.env) {
-  return { databaseUrl: url(env, 'DATABASE_URL', ['postgres', 'postgresql']) };
+  return {
+    databaseUrl: url(env, 'DATABASE_URL', ['postgres', 'postgresql']), // the owner of the tables
+    // The password for seats_app. If it is not set, the password stays as it is.
+    appPassword: env.APP_DATABASE_PASSWORD === undefined ? undefined : text(env, 'APP_DATABASE_PASSWORD'),
+  };
 }
 
 export function readLoadConfig(env: Env = process.env) {
-  return { ...readMigrateConfig(env), apiUrl: url(env, 'API_URL', ['http', 'https']) };
+  return { databaseUrl: url(env, 'DATABASE_URL', ['postgres', 'postgresql']), apiUrl: url(env, 'API_URL', ['http', 'https']) };
 }
 
 function text(env: Env, name: string): string {
