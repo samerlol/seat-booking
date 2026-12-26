@@ -135,6 +135,7 @@ Choosing seats: the first run of neighbouring numbers in one row, otherwise the 
 ### Reading
 
 - **Seat map:** a held seat is `mine` only if the hold is the user's and not overdue. The user's own bookings show as `booked`.
+- **The map is shared:** an API reads the seats of an event at most about twice a second and gives this copy to everyone who asks. Requests that arrive together wait for the same query. After that it reads the seats of this user's own holds, old ones too, and lays them over the copy. So a user's own hold, confirm, cancel or expiry shows at once, and only other people's changes can be 0.5 seconds late. Holding a seat never looks at the copy.
 - **`/me`:** `activeHold` ignores an overdue hold. `waitlist` lists waiting entries with their position, and offered entries with an extra `offer` field (`active` or `expired`, and `expiresAt`). An expired offer stays in the list until the user joins that section again, so the page can say it expired. It also returns `serverTime` for the countdown.
 - **Extra error codes:** `EVENT_NOT_FOUND`, `ENTRY_NOT_FOUND`, `ENTRY_NOT_WAITING` and `SERVER_BUSY`.
 
@@ -189,4 +190,5 @@ The consistency check: no seat belongs to two active or confirmed holds, seat st
 - **Slow Redis:** a call over 250 ms counts as failed, and the request is counted in the memory of its API instead (D9).
 - **Large groups** can wait a long time, because R7 lets smaller entries behind them go first.
 - **An offer can surprise someone:** a user who gets an offer can't hold other seats until they confirm or cancel it (R2). The page must show the offer when this happens.
+- **A seat can look free** for up to 0.5 seconds after someone else took it, because the map is shared. The hold request still gives the right answer.
 - **Old idempotency keys** are never deleted, only reused.

@@ -6,17 +6,31 @@ import type { Section } from '../domain/section';
 /** Every status is written out in the SQL, because the partial indexes and the reader need to see it. */
 @Injectable()
 export class SeatRepository {
-  /** All seats of the event as this user sees them. Reads the tables of the holds module too, to find "mine". */
-  findSeatMap(tx: Tx, eventId: string, userId: string): Promise<SeatOnMap[]> {
+  /** All seats of the event, the same for every user. Nobody's own seats are marked in here. */
+  findSeats(tx: Tx, eventId: string): Promise<SeatOnMap[]> {
     return tx.query(
-      `SELECT s.id AS "seatId", s.section, s.row, s.number,
+      `SELECT id AS "seatId", section, row, number, CASE status WHEN 'releasing' THEN 'held' ELSE status END AS status
+       FROM seats WHERE event_id = $1 ORDER BY section, row, number`,
+      [eventId],
+    );
+  }
+
+  /**
+   * Every seat that a hold of this user has ever had, as the user sees it now. The holds that are over matter too:
+   * their seats have changed because of this user. Reads the tables of the holds module, to find "mine".
+   */
+  findSeatsOfUser(tx: Tx, eventId: string, userId: string): Promise<Pick<SeatOnMap, 'seatId' | 'status'>[]> {
+    return tx.query(
+      `SELECT s.id AS "seatId",
               CASE WHEN s.status = 'held' AND h.user_id = $2 AND h.expires_at > clock_timestamp() THEN 'mine'
                    WHEN s.status = 'releasing' THEN 'held'
                    ELSE s.status END AS status
        FROM seats s
        LEFT JOIN hold_seats hs ON hs.event_id = s.event_id AND hs.seat_id = s.id AND hs.live
        LEFT JOIN holds h ON h.id = hs.hold_id
-       WHERE s.event_id = $1 ORDER BY s.section, s.row, s.number`,
+       WHERE s.event_id = $1 AND s.id IN (
+         SELECT own.seat_id FROM holds JOIN hold_seats own ON own.hold_id = holds.id
+         WHERE holds.event_id = $1 AND holds.user_id = $2)`,
       [eventId, userId],
     );
   }

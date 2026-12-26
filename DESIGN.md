@@ -33,7 +33,7 @@ I measured this with a 50,000-seat event on one 8-core computer that also ran th
 
 How I would fix them, in this order:
 
-1. **Seat map:** remove `mine` from it, because the page already knows the user's own seats from `/me`. Then the map is the same for everyone and can be cached for a second, for example in a CDN. After that, send only the changes, with server-sent events.
+1. **Seat map:** each API already reads it only about twice a second and shares it between all users. The next step is to remove `mine` from it, because the page already knows the user's own seats from `/me`. Then a CDN can send the same map to everyone. After that, send only the changes, with server-sent events.
 2. **Holds:** add a waiting room that lets people in only as fast as the database can serve them. Also look at the seat once without a lock, so a request for a seat that is already taken is refused before it has to wait.
 3. **Waitlist:** calculate places every few seconds instead of on every request, and show them as approximate.
 

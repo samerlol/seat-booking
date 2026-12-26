@@ -3,16 +3,15 @@ import { eventNotFound } from '../../../common/domain-error';
 import { UserId } from '../../../common/http/current-user.decorator';
 import { Database } from '../../../infrastructure/database/database';
 import { EventRepository, type EventDetails } from '../infrastructure/event.repository';
-import { SeatRepository } from '../infrastructure/seat.repository';
+import { SeatMapService } from '../application/seat-map.service';
 import type { SeatOnMap } from '../domain/seat';
 
-/** Only reads, one statement each, so there is no use case in between. */
 @Controller('events/:eventId')
 export class EventsController {
   constructor(
     @Inject(Database) private readonly db: Database,
     @Inject(EventRepository) private readonly events: EventRepository,
-    @Inject(SeatRepository) private readonly seats: SeatRepository,
+    @Inject(SeatMapService) private readonly seatMaps: SeatMapService,
   ) {}
 
   @Get()
@@ -23,9 +22,7 @@ export class EventsController {
   }
 
   @Get('seats')
-  async seatMap(@UserId() userId: string, @Param('eventId') eventId: string): Promise<SeatOnMap[]> {
-    const seats = await this.seats.findSeatMap(this.db, eventId, userId);
-    if (seats.length === 0) throw eventNotFound();
-    return seats;
+  seatMap(@UserId() userId: string, @Param('eventId') eventId: string): Promise<SeatOnMap[]> {
+    return this.seatMaps.getSeatMap(eventId, userId);
   }
 }

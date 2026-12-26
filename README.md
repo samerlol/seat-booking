@@ -137,7 +137,7 @@ The most important ones. The rest, with reasons, are in [DECISIONS.md](DECISIONS
 
 ## What I would do next
 
-1. Make the seat map the same for everyone, cache it, and send only the changes.
+1. Send only the changes of the seat map, instead of the whole map every second.
 2. Refuse a hold for a seat that is already taken before waiting for its lock.
 3. Add the alerts from DESIGN.md, first the one for double bookings.
 4. Add automated browser tests for hold, confirm, offers and Arabic.
