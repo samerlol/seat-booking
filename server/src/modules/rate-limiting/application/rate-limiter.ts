@@ -1,8 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type Redis from 'ioredis';
 import { DomainError } from '../../../common/domain-error';
-import { MAX_HOLD_REQUESTS, RATE_LIMIT_SECONDS } from '../../../config/rules';
+import { MAX_HOLD_REQUESTS, MAX_HOLD_REQUESTS_WITHOUT_REDIS, RATE_LIMIT_SECONDS } from '../../../config/rules';
 import { REDIS } from '../../../infrastructure/redis/redis.module';
+import { MemoryWindow } from '../infrastructure/memory-window';
 import { peekTurn, takeTurn } from '../infrastructure/sliding-window';
 
 const WINDOW_MS = RATE_LIMIT_SECONDS * 1000;
@@ -10,6 +11,7 @@ const WINDOW_MS = RATE_LIMIT_SECONDS * 1000;
 @Injectable()
 export class RateLimiter {
   private readonly log = new Logger('RateLimit');
+  private readonly memory = new MemoryWindow(WINDOW_MS);
 
   constructor(@Inject(REDIS) private readonly redis: Redis) {}
 
@@ -18,10 +20,12 @@ export class RateLimiter {
     let waitMs: number;
     try {
       waitMs = await takeTurn(this.redis, userId, MAX_HOLD_REQUESTS, WINDOW_MS, key);
+      this.memory.forgetOldNames(); // what is left from the last time without Redis
     } catch (error) {
-      // Postgres still prevents double booking. Stopping all sales would be worse than losing the limit for a while.
-      this.log.error(`Redis did not answer, so a hold request went on without the limit: ${error instanceof Error ? error.message : error}`);
-      return;
+      // Stopping all sales would be worse than a limit that is not exact for a while. Postgres still prevents
+      // double booking.
+      this.log.error(`Redis did not answer, so this API counts alone: ${error instanceof Error ? error.message : error}`);
+      waitMs = this.memory.takeTurn(userId, MAX_HOLD_REQUESTS_WITHOUT_REDIS);
     }
     if (waitMs > 0) throw rateLimited(waitMs);
   }

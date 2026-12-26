@@ -48,7 +48,7 @@ More API servers alone would not help, because the first limit is the size of th
 | **A section waiting for its waitlist check for more than 10 seconds** | Released seats are not being offered or sold |
 | Share of 5xx answers, and slowest 5% of hold and confirm requests | What users notice first |
 | Requests waiting for a database connection, and time spent waiting for locks | The earliest sign of limit 2 above |
-| Redis down, or the log line that a request went on without the rate limit | R8 is not enforced during that time |
+| Redis down, or the log line that an API counts alone | A user can send up to 40 hold requests per minute during that time, not 10 (R8) |
 
 I would watch the share of 409s without an alert. Many of them are normal when a popular event opens.
 

@@ -7,6 +7,7 @@ export const MAX_USER_ID_LENGTH = 50;
 export const MAX_SEATS_PER_HOLD = 6;
 export const HOLD_MINUTES = 10;
 export const MAX_HOLD_REQUESTS = 10; // per RATE_LIMIT_SECONDS
+export const MAX_HOLD_REQUESTS_WITHOUT_REDIS = 20; // the same, but each API counts alone
 export const RATE_LIMIT_SECONDS = 60;
 export const MAX_IDEMPOTENCY_KEY_LENGTH = 255;
 export const IDEMPOTENCY_KEY_HOURS = 24;

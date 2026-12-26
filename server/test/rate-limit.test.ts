@@ -123,6 +123,23 @@ describe('POST /events/:eventId/holds, more than 10 times a minute', () => {
     }
   });
 
+  test('without Redis, one API still allows only 20 a minute', async () => {
+    const own = await openOwnApi();
+    try {
+      await own.start();
+      await own.redis.cut();
+      const replies = await Promise.all(Array.from({ length: 30 }, () => hold(eventId, sara, ['A-1-1'], own.url)));
+      const refused = replies.filter((reply) => reply.status === 429);
+      expect(refused).toHaveLength(10);
+      for (const { headers } of refused) {
+        expect(Number(headers.get('Retry-After'))).toBeGreaterThan(50);
+        expect(Number(headers.get('Retry-After'))).toBeLessThanOrEqual(60);
+      }
+    } finally {
+      await own.close();
+    }
+  });
+
   test.each(['cut', 'freeze'] as const)('holds still work without Redis, but without a limit (%s, decision 9)', async (failure) => {
     const own = await openOwnApi();
     try {

@@ -123,8 +123,8 @@ The most important ones. The rest, with reasons, are in [DECISIONS.md](DECISIONS
 
 ## Known limits
 
-- **Redis down:** holds still work, but without the rate limit. The API logs an error each time. Postgres still prevents double booking.
-- **Slow Redis:** each hold request waits up to 250 ms, or twice that with an `Idempotency-Key`, and then goes on without the limit.
+- **Redis down:** holds still work, but each API then counts alone and allows 20 requests per minute, so a user can send up to 40. The API logs an error each time. Postgres still prevents double booking.
+- **Slow Redis:** each hold request waits up to 250 ms, or twice that with an `Idempotency-Key`, and is then counted by its API alone.
 - **Large groups** can wait a long time on the waitlist, because R7 lets smaller groups behind them go first.
 - **One slow result I can't explain:** in a few load runs, the 95th percentile was between 1.5 and 3 seconds instead of about 0.5. There were no double bookings in those runs. I couldn't reproduce it by repeating the same steps or by keeping the processor or the disk busy.
 
