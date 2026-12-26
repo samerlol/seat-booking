@@ -71,5 +71,11 @@ Real mistakes the AI made on this project, how each was found, and the fix.
 ## 12. The page didn't always say that a hold ran out
 
 - **What was wrong:** The page marked a hold as "ended by the user" as soon as Confirm was pressed, even if the confirm then failed. If that hold ran out later, the user was not told. The notice was also skipped if a waitlist offer arrived at the same moment.
-- **How it was found:** I suspected the first case while reading the code again, and reproduced it in a browser: the confirm got a 500, the hold ran out, and the page still only said "Something went wrong". I found the second case while fixing the first.
+- **How it was found:** The AI suspected the first case while reading its code again, then reproduced it in a browser: the confirm got a 500, the hold ran out, and the page still only said "Something went wrong". It found the second case while fixing the first.
 - **Fix:** One small function, `ranOut`, now compares the last hold with the new state. It has its own tests, and the browser check now shows the notice.
+
+## 13. The spec said that all rule numbers were in one file, but two were not
+
+- **What was wrong:** SPEC.md said that all numbers from the rules are in `rules.ts`. The 60 seconds of the rate limit and the 24 hours of the idempotency keys were written directly in other files. Someone changing a rule would have looked in the wrong place.
+- **How it was found:** In phase 9, the AI wanted to repeat the sentence in the README and compared it with the code first.
+- **Fix:** Both numbers are now in `rules.ts`. A comment there also says which numbers the page has its own copy of.

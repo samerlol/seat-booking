@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import type Redis from 'ioredis';
 import { ApiError } from './errors';
-import { HOLD_REQUESTS_PER_MINUTE } from './rules';
+import { MAX_HOLD_REQUESTS, RATE_LIMIT_SECONDS } from './rules';
 import { takeTurn } from './take-turn';
 
 const log = new Logger('RateLimit');
@@ -10,7 +10,7 @@ const log = new Logger('RateLimit');
 export async function checkRateLimit(redis: Redis, userId: string): Promise<void> {
   let waitMs: number;
   try {
-    waitMs = await takeTurn(redis, userId, HOLD_REQUESTS_PER_MINUTE, 60_000);
+    waitMs = await takeTurn(redis, userId, MAX_HOLD_REQUESTS, RATE_LIMIT_SECONDS * 1000);
   } catch (error) {
     // Postgres still prevents double booking. Stopping all sales would be worse than losing the limit for a while.
     log.error(`Redis did not answer, so a hold request went on without the limit: ${error instanceof Error ? error.message : error}`);
