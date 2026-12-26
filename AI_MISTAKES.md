@@ -61,3 +61,9 @@ Real mistakes the AI made on this project, how each was found, and the fix.
 - **What was wrong:** nginx looks up the API addresses every second, but only while the lookups work. If one fails, nginx keeps the old addresses and waits 30 seconds (the default) before it asks again. Lookups can fail while Docker replaces containers. After a code change and a rebuild, the proxy could send every request to `api-1` and none to `api-2`, although both were healthy.
 - **How it was found:** The last `npm test` of phase 4 failed in "is answered by both API instances". It was the first run that also rebuilt the API image while the proxy kept running. The same rebuild in copies of the project went wrong in 8 of 18 tries, with failed lookups 30 seconds apart in the proxy log.
 - **Fix:** `resolver_timeout 1s` in the proxy settings. After that, 18 of 18 rebuilds were fine, although lookups failed during 8 of them. This was checked by hand. The health test only notices it if the containers were replaced just before.
+
+## 11. The load script reported success although the server had failed
+
+- **What was wrong:** The first version of the load script only failed if it found a double booking or a missing one. Server errors were printed, but the script still ended with success, so CI would not have noticed them.
+- **How it was found:** By running it against a copy of the project without the seat lock. The database index prevented double bookings, 22 users got an `INTERNAL_ERROR`, and the script ended with exit code 0.
+- **Fix:** Every error except `SEAT_UNAVAILABLE`, which only means losing a race, now makes the script fail. It does fail on the broken copy.

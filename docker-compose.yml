@@ -127,5 +127,19 @@ services:
       worker-1: { condition: service_started }
       worker-2: { condition: service_started }
 
+  # Not started by "docker compose up". Run it with "npm run load".
+  load:
+    <<: *server
+    command: ["node", "dist/load.js"]
+    restart: "no"
+    profiles: ["load"]
+    environment:
+      <<: *server-env
+      API_URL: http://proxy:8080
+    depends_on:
+      proxy: { condition: service_healthy }
+      worker-1: { condition: service_started }
+      worker-2: { condition: service_started }
+
 volumes:
   postgres-data:
