@@ -1,8 +1,8 @@
 import { Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
 import { Queue } from 'bullmq';
-import type { Section } from './end-hold';
-import { CHECK_WAITLIST, EXPIRE_HOLD, QUEUE } from './queue';
-import { HOLD_MINUTES } from './rules';
+import type { Section } from '../../modules/holds/application/end-hold';
+import { CHECK_WAITLIST, EXPIRE_HOLD, QUEUE } from './job-names';
+import { HOLD_MINUTES } from '../../config/rules';
 
 /**
  * Adds jobs, always after the database commit. Nobody waits for the result: if a job is lost,

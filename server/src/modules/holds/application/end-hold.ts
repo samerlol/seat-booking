@@ -1,6 +1,6 @@
 import type { DataSource, EntityManager } from 'typeorm';
-import { ApiError } from './errors';
-import { isUuid } from './is-uuid';
+import { ApiError } from '../../../common/errors';
+import { isUuid } from '../../../common/is-uuid';
 
 /**
  * The three ways a hold can end: confirm, cancel and expire.

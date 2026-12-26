@@ -1,6 +1,6 @@
 import { Queue } from 'bullmq';
 import type { Pool } from 'pg';
-import { EXPIRE_HOLD, QUEUE } from '../src/queue';
+import { EXPIRE_HOLD, QUEUE } from '../src/infrastructure/queue/job-names';
 import { API_1, API_2 } from './support/api';
 import { findProblems } from './support/consistency';
 import { connect, newEvent, uniqueId } from './support/db';

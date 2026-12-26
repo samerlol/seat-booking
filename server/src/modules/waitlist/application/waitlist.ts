@@ -1,7 +1,7 @@
 import type { DataSource } from 'typeorm';
-import { ApiError, eventNotFound, invalidRequest } from './errors';
-import { isUuid } from './is-uuid';
-import { MAX_SEATS_PER_HOLD } from './rules';
+import { ApiError, eventNotFound, invalidRequest } from '../../../common/errors';
+import { isUuid } from '../../../common/is-uuid';
+import { MAX_SEATS_PER_HOLD } from '../../../config/rules';
 
 export function joinWaitlist(db: DataSource, eventId: string, userId: string, body: unknown) {
   return db.transaction(async (tx) => {

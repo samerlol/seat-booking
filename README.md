@@ -87,13 +87,13 @@ Where to find each rule in `server/src`:
 
 | Rule | File |
 |---|---|
-| All numbers from the rules, such as 10 minutes and 6 seats | `rules.ts` |
-| R1, R2, R3: holding seats | `create-hold.ts`, `insert-hold.ts` |
-| R4, R5, R6: confirm, cancel, expire | `end-hold.ts` |
-| R7: waitlist and offers | `serve-waitlist.ts`, `pick-seats.ts`, `waitlist.ts` |
-| R8: rate limit | `rate-limit.ts` |
-| R9: idempotency | `idempotency.ts` |
-| R10: jobs, and the check for missed work | `background.ts`, `jobs.ts`, `queue.ts` |
+| All numbers from the rules, such as 10 minutes and 6 seats | `config/rules.ts` |
+| R1, R2, R3: holding seats | `modules/holds/application/create-hold.ts`, `modules/holds/infrastructure/insert-hold.ts` |
+| R4, R5, R6: confirm, cancel, expire | `modules/holds/application/end-hold.ts` |
+| R7: waitlist and offers | `modules/waitlist/application/serve-waitlist.ts`, `modules/waitlist/domain/pick-seats.ts` |
+| R8: rate limit | `modules/rate-limiting/` |
+| R9: idempotency | `modules/idempotency/application/idempotency.ts` |
+| R10: jobs, and the check for missed work | `worker/background.ts`, `infrastructure/queue/` |
 
 **Live updates:** the page asks for the seat map and the user's own data every second. I chose polling because it is simple, works with two API instances without extra parts, and recovers by itself after a lost connection. Other people's changes showed up in under a second when I measured it. The cost is many requests, and that is the first thing that would break at a larger size (see DESIGN.md).
 
@@ -135,7 +135,7 @@ The most important ones. The rest, with reasons, are in [DECISIONS.md](DECISIONS
 
 ## Where the AI was wrong
 
-I used Claude Code for this project. [AI_MISTAKES.md](AI_MISTAKES.md) has all 14 mistakes. The most useful ones:
+I used Claude Code for this project. [AI_MISTAKES.md](AI_MISTAKES.md) has all 15 mistakes. The most useful ones:
 
 - **It checked before locking.** The first draft of the spec looked for the user's active hold and only then locked the seats. Two requests from one user could then give the wrong error. Found by reviewing the draft, then confirmed with two database sessions.
 - **A test that could not fail.** The first test for overdue holds passed even without the code it was meant to check. Found by removing that code in a copy of the project and running the test again.

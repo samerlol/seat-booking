@@ -2,7 +2,7 @@ import { once } from 'node:events';
 import { Global, Inject, Logger, Module, type OnApplicationShutdown } from '@nestjs/common';
 import Redis from 'ioredis';
 import { DataSource } from 'typeorm';
-import { databaseOptions } from './database';
+import { databaseOptions } from './database/database-options';
 
 export const REDIS = Symbol('REDIS');
 

@@ -1,5 +1,5 @@
 import type { EntityManager } from 'typeorm';
-import { HOLD_MINUTES } from './rules';
+import { HOLD_MINUTES } from '../../../config/rules';
 
 /**
  * Inserts an active hold, for a user's own request or for a waitlist offer. The caller has locked free seats.

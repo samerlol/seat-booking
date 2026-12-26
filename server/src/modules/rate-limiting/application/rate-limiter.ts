@@ -1,8 +1,8 @@
 import { Logger } from '@nestjs/common';
 import type Redis from 'ioredis';
-import { ApiError } from './errors';
-import { MAX_HOLD_REQUESTS, RATE_LIMIT_SECONDS } from './rules';
-import { takeTurn } from './take-turn';
+import { ApiError } from '../../../common/errors';
+import { MAX_HOLD_REQUESTS, RATE_LIMIT_SECONDS } from '../../../config/rules';
+import { takeTurn } from '../infrastructure/sliding-window';
 
 const log = new Logger('RateLimit');
 

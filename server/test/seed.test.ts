@@ -63,7 +63,7 @@ describe('the seeded event', () => {
         )
       ).rows[0];
     const before = await snapshot();
-    await run('node', ['dist/migrate.js']);
+    await run('node', ['dist/main.migrate.js']);
     expect(await snapshot()).toEqual(before);
     expect(before).toMatchObject({ events: 1, seats: 500 });
   });

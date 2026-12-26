@@ -1,6 +1,6 @@
 import { DataSource } from 'typeorm';
-import { createEvent } from './create-event';
-import { databaseOptions } from './database';
+import { createEvent } from './modules/events/infrastructure/create-event';
+import { databaseOptions } from './infrastructure/database/database-options';
 
 /** Runs once in its own container, before the API and the workers start. Safe to run again. */
 async function migrate(): Promise<void> {

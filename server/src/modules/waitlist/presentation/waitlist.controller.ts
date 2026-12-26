@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, HttpCode, Inject, Param, Post } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { UserId } from './user-id';
-import { joinWaitlist, leaveWaitlist } from './waitlist';
+import { UserId } from '../../../common/http/current-user.decorator';
+import { joinWaitlist, leaveWaitlist } from '../application/waitlist';
 
 @Controller()
 export class WaitlistController {

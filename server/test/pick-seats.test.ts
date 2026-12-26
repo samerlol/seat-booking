@@ -1,4 +1,4 @@
-import { pickSeats } from '../src/pick-seats';
+import { pickSeats } from '../src/modules/waitlist/domain/pick-seats';
 
 const seats = (...ids: string[]) =>
   ids.map((id) => {

@@ -2,13 +2,13 @@ import { Body, Controller, Delete, HttpCode, Inject, Param, Post, Res } from '@n
 import type { Response } from 'express';
 import type Redis from 'ioredis';
 import { DataSource } from 'typeorm';
-import { REDIS } from './connections.module';
-import { createHold, type Hold } from './create-hold';
-import { cancelHold, confirmHold, expireOverdueHold } from './end-hold';
-import { answerOnce, IdempotencyKey, type Answer } from './idempotency';
-import { Jobs } from './jobs';
-import { checkRateLimit } from './rate-limit';
-import { UserId } from './user-id';
+import { REDIS } from '../../../infrastructure/connections.module';
+import { createHold, type Hold } from '../application/create-hold';
+import { cancelHold, confirmHold, expireOverdueHold } from '../application/end-hold';
+import { answerOnce, IdempotencyKey, type Answer } from '../../idempotency/application/idempotency';
+import { Jobs } from '../../../infrastructure/queue/job-queue';
+import { checkRateLimit } from '../../rate-limiting/application/rate-limiter';
+import { UserId } from '../../../common/http/current-user.decorator';
 
 @Controller()
 export class HoldsController {

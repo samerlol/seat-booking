@@ -85,3 +85,9 @@ Real mistakes the AI made on this project, how each was found, and the fix.
 - **What was wrong:** The rate limit tests only wanted a `Retry-After` between 1 and 60 seconds. A limit of 10 requests per 30 seconds passed all of them, although R8 says one minute. In phase 5 the AI had checked a real minute by hand, but did not notice that no test covers it.
 - **How it was found:** After moving the number to `rules.ts` in phase 9, the AI changed it to 30 in a copy of the project. All 9 rate limit tests still passed.
 - **Fix:** The test now also checks that the wait is at least 60 seconds minus the time since the test started. With 30 seconds it fails.
+
+## 15. A guess was reported as the cause of a slow measurement
+
+- **What was wrong:** During the refactoring, the workers needed 3.5 seconds to release 250 overdue holds in one measurement and 1.3 to 2.0 in the next. The AI wrote that the first one was slow because the app had just started. It had not checked that.
+- **How it was found:** After the next change, which only moved files, the slow result came back on an app that had been running for a while. So the AI measured how far apart the two workers do their checks. When both check at the same moment, the 250 holds take 2.7 to 3.0 seconds. When the checks are at least 0.14 seconds apart, they take 1.5 to 2.1.
+- **Fix:** The baseline now gives both results with the real reason: each check takes at most 100 holds and then pauses for a second, so two workers in step do the same work and pause together. The code did not change yet. The planned change to this check now also removes the pause while there is more to do.

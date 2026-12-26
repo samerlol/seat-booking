@@ -1,7 +1,7 @@
 import type { EntityManager } from 'typeorm';
-import { ApiError, eventNotFound, invalidRequest } from './errors';
-import { insertHold, takeSeats } from './insert-hold';
-import { MAX_SEATS_PER_HOLD } from './rules';
+import { ApiError, eventNotFound, invalidRequest } from '../../../common/errors';
+import { insertHold, takeSeats } from '../infrastructure/insert-hold';
+import { MAX_SEATS_PER_HOLD } from '../../../config/rules';
 
 export interface Hold {
   holdId: string;
