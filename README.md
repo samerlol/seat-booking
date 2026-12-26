@@ -123,6 +123,7 @@ The most important ones. The rest, with reasons, are in [DECISIONS.md](DECISIONS
 
 ## Known limits
 
+- **No login:** the task uses `X-User-Id` as it is, so anyone can write any name in it and act as that user. The API reads the header in one place only, `server/src/common/http/current-user.decorator.ts`. That is where a login would go.
 - **Redis down:** holds still work, but each API then counts alone and allows 20 requests per minute, so a user can send up to 40. The API logs an error each time. Postgres still prevents double booking.
 - **Slow Redis:** each request to hold, join or confirm waits up to 250 ms, or twice that with an `Idempotency-Key`, and is then counted by its API alone.
 - **Large groups** can wait a long time on the waitlist, because R7 lets smaller groups behind them go first.
