@@ -58,7 +58,7 @@ describe('the load script', () => {
   });
 
   test('100 users: the database agrees with what the users were told', async () => {
-    const { replies, confirmedSeats } = await simulateUsers(PROXY, eventId, 100, 0);
+    const { replies, confirmedSeats } = await simulateUsers(PROXY, eventId, 100);
     expect(await seats()).toEqual({ booked: confirmedSeats, doubleBooked: 0 });
     expect(confirmedSeats).toBeGreaterThan(0);
 
@@ -72,7 +72,7 @@ describe('the load script', () => {
   });
 
   test('a server that cannot be reached is a failed request, not a crash of the script', async () => {
-    const { replies } = await simulateUsers('http://proxy:9', eventId, 1, 0);
+    const { replies } = await simulateUsers('http://proxy:9', eventId, 1);
     expect(replies).toEqual([{ ms: expect.any(Number), error: 'NO_ANSWER' }]);
   });
 });

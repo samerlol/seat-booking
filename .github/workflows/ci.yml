@@ -14,6 +14,8 @@ jobs:
         run: npm test
       - name: Run the tests again, in a random order
         run: docker compose run --rm test npm test -- --randomize
+      - name: Run the load script
+        run: npm run load
       - name: Show logs if something failed
         if: failure()
         run: docker compose logs

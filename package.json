@@ -3,6 +3,7 @@
   "private": true,
   "description": "Shortcuts only. Everything runs in Docker, so there is nothing to install here.",
   "scripts": {
-    "test": "docker compose run --rm --build test"
+    "test": "docker compose run --rm --build test",
+    "load": "docker compose run --rm --build load"
   }
 }

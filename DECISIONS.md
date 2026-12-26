@@ -178,4 +178,5 @@ The AI suggested these defaults and I accepted them.
 | Saved responses | In Postgres, in the same transaction as the hold, so a crash can't separate them |
 | Expiry check | Reads the database clock after getting the lock, so waiting can't make it out of date |
 | Tests | Jest, in a container. Needs no Node install or extra ports, and can call each API instance directly |
+| Load script | All 1,000 users start at the same moment. The task allows a minute, but spread over 3 seconds only about 15 of them lost a race for a seat, compared with about 780 at the same moment. Added in phase 7 |
 | Repeat runs | Each test and load run creates its own 500-seat event. "Summer Concert" is never touched |
