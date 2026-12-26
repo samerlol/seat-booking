@@ -1,6 +1,7 @@
 import { Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
 import { Queue } from 'bullmq';
-import { EXPIRE_HOLD, QUEUE } from './queue';
+import type { Section } from './end-hold';
+import { CHECK_WAITLIST, EXPIRE_HOLD, QUEUE } from './queue';
 import { HOLD_MINUTES } from './rules';
 
 /**
@@ -21,9 +22,17 @@ export class Jobs implements OnApplicationShutdown {
   }
 
   expireHoldLater(holdId: string): void {
+    this.add(EXPIRE_HOLD, { holdId }, HOLD_MINUTES * 60_000);
+  }
+
+  serveWaitlistSoon(sections: Section[]): void {
+    for (const section of sections) this.add(CHECK_WAITLIST, section);
+  }
+
+  private add(name: string, data: object, delay = 0): void {
     this.queue
-      .add(EXPIRE_HOLD, { holdId }, { delay: HOLD_MINUTES * 60_000 })
-      .catch((error) => this.log.error(`No job for hold ${holdId}, the sweep will find it: ${error.message}`));
+      .add(name, data, { delay })
+      .catch((error) => this.log.error(`No ${name} job, the sweep will find the work: ${error.message}`));
   }
 
   async onApplicationShutdown(): Promise<void> {

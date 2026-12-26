@@ -26,8 +26,28 @@ export class MeController {
          FROM bookings b JOIN holds h ON h.id = b.hold_id WHERE h.user_id = $1 ORDER BY b.created_at`,
         [userId],
       );
+      // Waiting entries, and offered ones while the offer is open. An expired offer stays in the list until the
+      // user joins that section again, so the page can say that it expired.
+      const waitlist = await tx.query(
+        `SELECT e.id AS "entryId", e.section, e.count, e.status,
+                CASE e.status WHEN 'waiting' THEN (
+                  SELECT count(*)::int FROM waitlist_entries w
+                  WHERE w.event_id = e.event_id AND w.section = e.section AND w.status = 'waiting' AND w.seq <= e.seq
+                ) END AS position,
+                CASE e.status WHEN 'offered' THEN json_build_object(
+                  'status', CASE WHEN h.status = 'active' AND h.expires_at > clock_timestamp() THEN 'active' ELSE 'expired' END,
+                  'expiresAt', to_char(h.expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+                ) END AS offer
+         FROM waitlist_entries e LEFT JOIN holds h ON h.waitlist_entry_id = e.id
+         WHERE e.user_id = $1 AND (e.status = 'waiting' OR (h.status IN ('active', 'expired') AND NOT EXISTS (
+           SELECT 1 FROM waitlist_entries later
+           WHERE later.event_id = e.event_id AND later.user_id = e.user_id
+             AND later.section = e.section AND later.seq > e.seq)))
+         ORDER BY e.seq`,
+        [userId],
+      );
       const [clock] = await tx.query(`SELECT clock_timestamp() AS now`);
-      return { activeHold, bookings, waitlist: [], serverTime: clock.now };
+      return { activeHold, bookings, waitlist, serverTime: clock.now };
     });
   }
 }
