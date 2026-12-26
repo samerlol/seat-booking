@@ -1,6 +1,6 @@
 # Spec
 
-How the service keeps rules R1 to R10. The reasons behind the choices are in [DECISIONS.md](DECISIONS.md) (D1 to D14).
+How the service keeps rules R1 to R10. The reasons behind the choices are in [DECISIONS.md](DECISIONS.md) (D1 to D22).
 
 Three ideas carry most of the design:
 

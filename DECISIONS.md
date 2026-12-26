@@ -231,6 +231,18 @@ The AI wrote the "Rejected" lists. For decisions 2 to 10 it wrote them after I h
 - **Trade-off:** A worker can now use all its connections. If more than five items are stuck, the others wait for a place.
 - **Source:** AI suggested, I accepted.
 
+## 22. Many names from one network address
+
+- **Question:** There is no login, and 84 names are enough to hold all 500 seats. Limits per user don't stop that. Should there be a limit per network address?
+- **Decision:** Yes, as a setting that is off by default. `MAX_USERS_PER_ADDRESS` is the number of different names that one address can use within 10 minutes to hold seats or join a waitlist. A name that is already counted can always go on, and confirming is never limited. The value for production is 20.
+- **Reason:** With 20 names, hold requests from one address can keep at most 120 seats held at once. It is off by default, because the tests and the load script send every name from one address.
+- **Rejected:**
+  - A limit on requests per address: 84 requests are already enough to hold every seat.
+  - A limit on seats per address: it needs one more lock in every hold.
+  - Believing the address that the client sends: anyone could make one up. nginx sets it and replaces what the client sent.
+- **Trade-off:** An office or a mobile network can share one address, so real users can be refused. It doesn't replace a login: confirmed seats and offers from the waitlist are not counted.
+- **Source:** AI suggested, I accepted.
+
 ## Smaller choices
 
 The AI suggested these defaults and I accepted them.
