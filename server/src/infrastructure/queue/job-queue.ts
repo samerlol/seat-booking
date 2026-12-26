@@ -2,6 +2,7 @@ import { Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import type { Section } from '../../modules/holds/application/end-hold';
 import { CHECK_WAITLIST, EXPIRE_HOLD, QUEUE } from './job-names';
+import { readServiceConfig } from '../../config/config';
 import { HOLD_MINUTES } from '../../config/rules';
 
 /**
@@ -13,7 +14,7 @@ export class Jobs implements OnApplicationShutdown {
   private readonly log = new Logger('Jobs');
   private readonly queue = new Queue(QUEUE, {
     // Fail at once when Redis is down. By default, add() would wait until Redis is back.
-    connection: { url: process.env.REDIS_URL, enableOfflineQueue: false },
+    connection: { url: readServiceConfig().redisUrl, enableOfflineQueue: false },
     defaultJobOptions: { removeOnComplete: true, removeOnFail: 100 },
   });
 

@@ -2,6 +2,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { Inject, Injectable, Logger, type BeforeApplicationShutdown, type OnApplicationBootstrap } from '@nestjs/common';
 import { Worker, type Job } from 'bullmq';
 import { DataSource } from 'typeorm';
+import { readServiceConfig } from '../config/config';
 import { expireHold, type Section } from '../modules/holds/application/end-hold';
 import { Jobs } from '../infrastructure/queue/job-queue';
 import { CHECK_WAITLIST, EXPIRE_HOLD, QUEUE } from '../infrastructure/queue/job-names';
@@ -25,7 +26,7 @@ export class Background implements OnApplicationBootstrap, BeforeApplicationShut
 
   onApplicationBootstrap(): void {
     this.jobs = new Worker(QUEUE, (job) => this.runJob(job), {
-      connection: { url: process.env.REDIS_URL },
+      connection: { url: readServiceConfig().redisUrl },
       concurrency: 5,
     });
     this.jobs.on('error', (error) => this.log.error(error.message || String(error)));

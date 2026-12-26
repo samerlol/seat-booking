@@ -4,10 +4,10 @@ import { IndexHoldsByUser1798329600000 } from './migrations/1798329600000-index-
 import { IndexWaitlistByUser1798416000000 } from './migrations/1798416000000-index-waitlist-by-user';
 
 /** `applicationName` shows up in pg_stat_activity, so we can see who holds or waits for a lock. */
-export function databaseOptions(applicationName: string): DataSourceOptions {
+export function databaseOptions(applicationName: string, databaseUrl: string): DataSourceOptions {
   return {
     type: 'postgres',
-    url: process.env.DATABASE_URL,
+    url: databaseUrl,
     synchronize: false, // tables only change through migrations
     migrationsRun: false, // migrations only run in the "migrate" container
     migrations: [CreateSchema1798243200000, IndexHoldsByUser1798329600000, IndexWaitlistByUser1798416000000],
