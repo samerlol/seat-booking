@@ -42,6 +42,11 @@ export async function findProblems(db: Pool, eventId: string): Promise<string[]>
      GROUP BY h.id, h.status HAVING count(b.id) <> (h.status = 'confirmed')::int
 
      UNION ALL
+     SELECT format('section %s has seats waiting to be released, but nobody will check it', c.section)
+     FROM sections c WHERE c.event_id = $1 AND NOT c.needs_check
+       AND EXISTS (SELECT 1 FROM seats s WHERE s.event_id = $1 AND s.section = c.section AND s.status = 'releasing')
+
+     UNION ALL
      SELECT format('waitlist entry %s is %s and has %s offers', e.id, e.status, count(h.id))
      FROM waitlist_entries e LEFT JOIN holds h ON h.waitlist_entry_id = e.id
      WHERE e.event_id = $1

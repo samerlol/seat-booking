@@ -1,7 +1,7 @@
 import type { DataSource } from 'typeorm';
-import { expireOverdueHold } from './end-hold';
 import { ApiError, eventNotFound, invalidRequest } from './errors';
-import { HOLD_MINUTES, MAX_SEATS_PER_HOLD } from './rules';
+import { insertHold, takeSeats } from './insert-hold';
+import { MAX_SEATS_PER_HOLD } from './rules';
 
 export interface Hold {
   holdId: string;
@@ -14,8 +14,7 @@ export interface Hold {
  * Holds all the seats or none of them (R3). The order of the steps matters:
  * lock the seats, then check, then write. Every check comes before the first write.
  */
-export async function createHold(db: DataSource, eventId: string, userId: string, body: unknown): Promise<Hold> {
-  await expireOverdueHold(db, eventId, userId);
+export function createHold(db: DataSource, eventId: string, userId: string, body: unknown): Promise<Hold> {
   return db.transaction(async (tx) => {
     const seatIds = readSeatIds(body);
 
@@ -41,23 +40,10 @@ export async function createHold(db: DataSource, eventId: string, userId: string
     const unavailable = seats.filter((seat) => seat.status !== 'free').map((seat) => seat.id);
     if (unavailable.length > 0) throw seatUnavailable(unavailable);
 
-    // 3. Write. If the same user is getting other seats at this moment, this waits for that request
-    //    and then inserts nothing (R2).
-    const [hold] = await tx.query(
-      `INSERT INTO holds (event_id, user_id, status, created_at, expires_at)
-       SELECT $1, $2, 'active', clock.now, clock.now + make_interval(mins => $3)
-       FROM (SELECT clock_timestamp() AS now) AS clock
-       ON CONFLICT (event_id, user_id) WHERE status = 'active' DO NOTHING
-       RETURNING id, expires_at`,
-      [eventId, userId, HOLD_MINUTES],
-    );
+    // 3. Write. insertHold returns nothing if the same user got other seats at this moment (R2).
+    const hold = await insertHold(tx, eventId, userId);
     if (!hold) throw activeHoldExists();
-    await tx.query(`INSERT INTO hold_seats (hold_id, event_id, seat_id) SELECT $1, $2, unnest($3::text[])`, [
-      hold.id,
-      eventId,
-      seatIds,
-    ]);
-    await tx.query(`UPDATE seats SET status = 'held' WHERE event_id = $1 AND id = ANY($2)`, [eventId, seatIds]);
+    await takeSeats(tx, hold.id, eventId, seatIds);
 
     return { holdId: hold.id, seatIds, status: 'active', expiresAt: hold.expires_at };
   });

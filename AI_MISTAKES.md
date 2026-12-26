@@ -43,3 +43,21 @@ Real mistakes the AI made on this project, how each was found, and the fix.
 - **What was wrong:** In phase 3, a user with an overdue hold must be able to make a new one, so the API expires the old hold first. The first test for this asked for the same seats again. Without that code, the request still waited behind the worker for the same seat, and the test passed anyway.
 - **How it was found:** The AI looked for protections that no test covered, then removed this one in a copy of the project. The old test still passed.
 - **Fix:** The test now asks for a mix of old and new seats, leaving out the seat that the worker is waiting for. Without the protection, it fails.
+
+## 8. The locks were right, but the reason written for them was wrong
+
+- **What was wrong:** SPEC.md and the code comments said that joining and releasing lock the section so that a release either sees a new entry or happens before it. That is true even without the locks. The real reasons were missing: joining needs the lock so that two people don't get the same position, and releasing needs it to avoid a deadlock with a worker. No test covered either reason. The first tests also passed without the worker's own section lock, which stops a release from being lost.
+- **How it was found:** The AI removed protections one at a time in copies of the project. All 28 waitlist and T3 tests still passed without the worker's section lock, so it checked what each of the other section locks was really for.
+- **Fix:** Three new tests. Without the locks they fail with an offer that never comes, two people at the same position, and a 500 caused by a deadlock. The spec and the comments now give the real reasons. The code itself did not change.
+
+## 9. A new test only passed the first time
+
+- **What was wrong:** The test for 20 people joining at once used the same 20 names in every run. `GET /me` lists a user's entries for all events, so the second run read the entries of the first one and failed.
+- **How it was found:** By running the full suite 4 times on each of two fresh copies. In both, the test passed once and then failed 3 times. The database showed that the places themselves were right.
+- **Fix:** The test now makes new names each time, like the other tests that read `/me`.
+
+## 10. The fix for mistake 6 was not complete: one API could get no requests after a rebuild
+
+- **What was wrong:** nginx looks up the API addresses every second, but only while the lookups work. If one fails, nginx keeps the old addresses and waits 30 seconds (the default) before it asks again. Lookups can fail while Docker replaces containers. After a code change and a rebuild, the proxy could send every request to `api-1` and none to `api-2`, although both were healthy.
+- **How it was found:** The last `npm test` of phase 4 failed in "is answered by both API instances". It was the first run that also rebuilt the API image while the proxy kept running. The same rebuild in copies of the project went wrong in 8 of 18 tries, with failed lookups 30 seconds apart in the proxy log.
+- **Fix:** `resolver_timeout 1s` in the proxy settings. After that, 18 of 18 rebuilds were fine, although lookups failed during 8 of them. This was checked by hand. The health test only notices it if the containers were replaced just before.
