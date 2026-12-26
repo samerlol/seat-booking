@@ -54,6 +54,14 @@ export class HoldRepository {
     return hold?.id;
   }
 
+  /** The oldest overdue holds of all users, for the sweep. */
+  async findOverdueHoldIds(tx: Tx): Promise<string[]> {
+    const overdue: { id: string }[] = await tx.query(
+      `SELECT id FROM holds WHERE status = 'active' AND expires_at <= clock_timestamp() ORDER BY expires_at LIMIT 100`,
+    );
+    return overdue.map((hold) => hold.id);
+  }
+
   /**
    * Locks the sections of a hold that may be released, before any of its seats. A worker locks in the same order.
    * If we locked the seats first, a worker could hold the section and wait for our seat while we wait for

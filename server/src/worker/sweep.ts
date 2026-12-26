@@ -1,49 +1,37 @@
 import { setTimeout as wait } from 'node:timers/promises';
 import { Inject, Injectable, Logger, type BeforeApplicationShutdown, type OnApplicationBootstrap } from '@nestjs/common';
-import { Worker, type Job } from 'bullmq';
-import { readServiceConfig } from '../config/config';
 import { Database } from '../infrastructure/database/database';
-import { CHECK_WAITLIST, EXPIRE_HOLD, QUEUE } from '../infrastructure/queue/job-names';
-import type { Section } from '../modules/events/domain/section';
+import { SectionRepository } from '../modules/events/infrastructure/section.repository';
 import { ExpireHoldUseCase } from '../modules/holds/application/expire-hold.use-case';
+import { HoldRepository } from '../modules/holds/infrastructure/hold.repository';
 import { ServeWaitlistUseCase } from '../modules/waitlist/application/serve-waitlist.use-case';
 
 /**
- * Finds work in two ways. BullMQ jobs make it fast. The sweep makes it certain: every second it looks
+ * Makes sure that no work is lost (R10). Jobs make it fast, but a job can get lost. So every second this looks
  * in Postgres for work that has no job, for example after a crash or while Redis is down.
  */
 @Injectable()
-export class Background implements OnApplicationBootstrap, BeforeApplicationShutdown {
-  private readonly log = new Logger('Background');
+export class Sweep implements OnApplicationBootstrap, BeforeApplicationShutdown {
+  private readonly log = new Logger('Sweep');
   private readonly stop = new AbortController();
-  private jobs!: Worker;
   private sweeps!: Promise<void>;
 
   constructor(
     @Inject(Database) private readonly db: Database,
+    @Inject(HoldRepository) private readonly holds: HoldRepository,
+    @Inject(SectionRepository) private readonly sections: SectionRepository,
     @Inject(ExpireHoldUseCase) private readonly expireHold: ExpireHoldUseCase,
     @Inject(ServeWaitlistUseCase) private readonly serveWaitlist: ServeWaitlistUseCase,
   ) {}
 
   onApplicationBootstrap(): void {
-    this.jobs = new Worker(QUEUE, (job) => this.runJob(job), {
-      connection: { url: readServiceConfig().redisUrl },
-      concurrency: 5,
-    });
-    this.jobs.on('error', (error) => this.log.error(error.message || String(error)));
-    this.jobs.on('failed', (job, error) => this.log.error(`Job ${job?.name} failed: ${error.message}`));
     this.sweeps = this.sweepForever();
   }
 
+  /** Waits for the sweep that is running. The database closes after this. */
   async beforeApplicationShutdown(): Promise<void> {
     this.stop.abort();
-    await Promise.all([this.jobs.close(), this.sweeps]);
-  }
-
-  private async runJob(job: Job): Promise<void> {
-    if (job.name === EXPIRE_HOLD) return this.expireHold.execute(job.data.holdId);
-    if (job.name === CHECK_WAITLIST) return this.serveWaitlist.execute(job.data);
-    throw new Error('Unknown job');
+    await this.sweeps;
   }
 
   private async sweepForever(): Promise<void> {
@@ -54,15 +42,10 @@ export class Background implements OnApplicationBootstrap, BeforeApplicationShut
   }
 
   private async sweep(): Promise<void> {
-    const overdue: { id: string }[] = await this.db.query(
-      `SELECT id FROM holds WHERE status = 'active' AND expires_at <= clock_timestamp() ORDER BY expires_at LIMIT 100`,
-    );
-    for (const { id } of overdue) await this.attempt(`expire hold ${id}`, () => this.expireHold.execute(id));
-
-    const sections: Section[] = await this.db.query(
-      `SELECT event_id AS "eventId", section FROM sections WHERE needs_check`,
-    );
-    for (const section of sections) {
+    for (const holdId of await this.holds.findOverdueHoldIds(this.db)) {
+      await this.attempt(`expire hold ${holdId}`, () => this.expireHold.execute(holdId));
+    }
+    for (const section of await this.sections.findSectionsToCheck(this.db)) {
       await this.attempt(`serve section ${section.section}`, () => this.serveWaitlist.execute(section));
     }
   }

@@ -1,9 +1,8 @@
 import { Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
 import { Queue } from 'bullmq';
-import type { Section } from '../../modules/events/domain/section';
-import { CHECK_WAITLIST, EXPIRE_HOLD, QUEUE } from './job-names';
 import { readServiceConfig } from '../../config/config';
 import { HOLD_MINUTES } from '../../config/rules';
+import { CHECK_WAITLIST, EXPIRE_HOLD, QUEUE, type JobData } from './job-names';
 
 /**
  * Adds jobs, always after the database commit. Nobody waits for the result: if a job is lost,
@@ -26,11 +25,11 @@ export class Jobs implements OnApplicationShutdown {
     this.add(EXPIRE_HOLD, { holdId }, HOLD_MINUTES * 60_000);
   }
 
-  serveWaitlistSoon(sections: Section[]): void {
+  serveWaitlistSoon(sections: JobData[typeof CHECK_WAITLIST][]): void {
     for (const section of sections) this.add(CHECK_WAITLIST, section);
   }
 
-  private add(name: string, data: object, delay = 0): void {
+  private add<Name extends keyof JobData>(name: Name, data: JobData[Name], delay = 0): void {
     this.queue
       .add(name, data, { delay })
       .catch((error) => this.log.error(`No ${name} job, the sweep will find the work: ${error.message}`));

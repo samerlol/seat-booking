@@ -93,7 +93,7 @@ Where to find each rule in `server/src`:
 | R7: waitlist and offers | `modules/waitlist/application/serve-waitlist.use-case.ts`, `modules/waitlist/domain/pick-seats.ts` |
 | R8: rate limit | `modules/rate-limiting/` |
 | R9: idempotency | `modules/idempotency/` |
-| R10: jobs, and the check for missed work | `worker/background.ts`, `infrastructure/queue/` |
+| R10: jobs, and the check for missed work | `worker/job.processor.ts`, `worker/sweep.ts`, `infrastructure/queue/` |
 
 **Live updates:** the page asks for the seat map and the user's own data every second. I chose polling because it is simple, works with two API instances without extra parts, and recovers by itself after a lost connection. Other people's changes showed up in under a second when I measured it. The cost is many requests, and that is the first thing that would break at a larger size (see DESIGN.md).
 

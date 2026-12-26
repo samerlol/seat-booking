@@ -34,6 +34,11 @@ export class SectionRepository {
     return sections;
   }
 
+  /** Every section that still needs a waitlist check, for the sweep. */
+  findSectionsToCheck(tx: Tx): Promise<Section[]> {
+    return tx.query(`SELECT event_id AS "eventId", section FROM sections WHERE needs_check`);
+  }
+
   async finishWaitlistCheck(tx: Tx, { eventId, section }: Section): Promise<void> {
     await tx.query(`UPDATE sections SET needs_check = false WHERE event_id = $1 AND section = $2`, [eventId, section]);
   }

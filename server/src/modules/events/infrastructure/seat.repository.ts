@@ -6,7 +6,7 @@ import type { Section } from '../domain/section';
 /** Every status is written out in the SQL, because the partial indexes and the reader need to see it. */
 @Injectable()
 export class SeatRepository {
-  /** All seats of the event as this user sees them. */
+  /** All seats of the event as this user sees them. Reads the tables of the holds module too, to find "mine". */
   findSeatMap(tx: Tx, eventId: string, userId: string): Promise<SeatOnMap[]> {
     return tx.query(
       `SELECT s.id AS "seatId", s.section, s.row, s.number,
@@ -62,6 +62,7 @@ export class SeatRepository {
       [eventId, seatIds],
     );
   }
+
   /** Nobody on the waitlist wants these seats, so everyone can buy them again. */
   async putReleasingSeatsOnSale(tx: Tx, { eventId, section }: Section): Promise<void> {
     await tx.query(
