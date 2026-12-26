@@ -13,7 +13,7 @@ export async function checkRateLimit(redis: Redis, userId: string): Promise<void
     waitMs = await takeTurn(redis, userId, HOLD_REQUESTS_PER_MINUTE, 60_000);
   } catch (error) {
     // Postgres still prevents double booking. Stopping all sales would be worse than losing the limit for a while.
-    log.error(`Redis did not answer, so a hold request was not counted: ${error instanceof Error ? error.message : error}`);
+    log.error(`Redis did not answer, so a hold request went on without the limit: ${error instanceof Error ? error.message : error}`);
     return;
   }
   if (waitMs > 0) throw rateLimited(Math.ceil(waitMs / 1000));
